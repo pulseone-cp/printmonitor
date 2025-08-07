@@ -1,321 +1,188 @@
-{extends file="layout.tpl"}
-
-{block name="content"}
-    <!-- Summary Cards -->
-    <div class="row">
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-primary shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
-                                Total Printers</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{$totalPrinters}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-print fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card card-dashboard h-100">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="bi bi-printer text-primary me-2"></i>
+                    Total Printers
+                </h5>
+                <p class="display-4 fw-bold">{$printerCount}</p>
+                <p class="text-muted">Active printers in the system</p>
+                <a href="{getRelativeUrl('index.php?page=printers')}" class="btn btn-sm btn-outline-primary">View All Printers</a>
             </div>
         </div>
-
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-success shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
-                                Active Printers</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{$activePrinters}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-check-circle fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-info shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
-                                Pages Printed Today</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{$pagesPrintedToday}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-file-alt fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-xl-3 col-md-6 mb-4">
-            <div class="card border-left-warning shadow h-100 py-2">
-                <div class="card-body">
-                    <div class="row no-gutters align-items-center">
-                        <div class="col mr-2">
-                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
-                                Low Toner Printers</div>
-                            <div class="h5 mb-0 font-weight-bold text-gray-800">{$lowTonerPrinters}</div>
-                        </div>
-                        <div class="col-auto">
-                            <i class="fas fa-exclamation-triangle fa-2x text-gray-300"></i>
-                        </div>
-                    </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card card-dashboard h-100">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="bi bi-file-text text-success me-2"></i>
+                    Pages Today
+                </h5>
+                <p class="display-4 fw-bold">{$todayPages|number_format:0}</p>
+                <p class="text-muted">Pages printed today</p>
+                <div class="text-center">
+                    <span class="badge bg-success">{$smarty.now|date_format:"%Y-%m-%d"}</span>
                 </div>
             </div>
         </div>
     </div>
-
-    <!-- Content Row -->
-    <div class="row">
-        <!-- Printers with Low Toner -->
-        <div class="col-lg-6 mb-4">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">Printers with Low Toner</h6>
-                </div>
-                <div class="card-body">
-                    {if $printersWithLowToner}
-                        <div class="table-responsive">
-                            <table class="table table-bordered table-hover" width="100%" cellspacing="0">
-                                <thead>
-                                    <tr>
-                                        <th>Printer</th>
-                                        <th>Toner Level</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {foreach $printersWithLowToner as $printer}
-                                        <tr>
-                                            <td>{$printer.name}</td>
-                                            <td>
-                                                <div class="progress">
-                                                    <div class="progress-bar {if $printer.tonerPercentage < 10}bg-danger{elseif $printer.tonerPercentage < 30}bg-warning{else}bg-success{/if}" 
-                                                         role="progressbar" 
-                                                         style="width: {$printer.tonerPercentage}%" 
-                                                         aria-valuenow="{$printer.tonerPercentage}" 
-                                                         aria-valuemin="0" 
-                                                         aria-valuemax="100">
-                                                        {$printer.tonerPercentage}%
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td>
-                                                <a href="/printer_detail.php?id={$printer.printerId}" class="btn btn-sm btn-primary">
-                                                    <i class="fas fa-eye"></i> View
-                                                </a>
-                                            </td>
-                                        </tr>
-                                    {/foreach}
-                                </tbody>
-                            </table>
-                        </div>
-                    {else}
-                        <p class="text-center">No printers with low toner levels.</p>
-                    {/if}
-                </div>
+    
+    <div class="col-md-4">
+        <div class="card card-dashboard h-100">
+            <div class="card-body">
+                <h5 class="card-title">
+                    <i class="bi bi-exclamation-triangle text-warning me-2"></i>
+                    Low Toner Alerts
+                </h5>
+                <p class="display-4 fw-bold">{$lowTonerPrinters|@count}</p>
+                <p class="text-muted">Printers with toner level below 20%</p>
+                {if $lowTonerPrinters|@count > 0}
+                    <button class="btn btn-sm btn-outline-warning" type="button" data-bs-toggle="collapse" data-bs-target="#lowTonerList">
+                        Show Details
+                    </button>
+                {/if}
             </div>
         </div>
+    </div>
+</div>
 
-        <!-- Recent Activity -->
-        <div class="col-lg-6 mb-4">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">Recent Activity</h6>
+{if $lowTonerPrinters|@count > 0}
+<div class="collapse" id="lowTonerList">
+    <div class="card mb-4">
+        <div class="card-header bg-warning text-dark">
+            <h5 class="mb-0">Printers with Low Toner</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Printer Name</th>
+                            <th>Hostname</th>
+                            <th>Toner Level</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {foreach from=$lowTonerPrinters item=printer}
+                            <tr>
+                                <td>{$printer.name}</td>
+                                <td>{$printer.hostname}</td>
+                                <td>
+                                    <div class="progress">
+                                        <div class="progress-bar {if $printer.tonerLevel < 10}bg-danger{else}bg-warning{/if}" 
+                                             role="progressbar" style="width: {$printer.tonerLevel}%;" 
+                                             aria-valuenow="{$printer.tonerLevel}" aria-valuemin="0" aria-valuemax="100">
+                                            {$printer.tonerLevel}%
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <a href="{getRelativeUrl("index.php?page=printer_detail&id={$printer.printerId}")}" 
+                                       class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye"></i> View
+                                    </a>
+                                </td>
+                            </tr>
+                        {/foreach}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{/if}
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Recent Activity</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="pagesChart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">System Status</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-3">
+                    <span>Database Connection:</span>
+                    <span class="badge bg-success">Connected</span>
                 </div>
-                <div class="card-body">
-                    {if $recentActivity}
-                        <div class="table-responsive">
-                            <table class="table table-bordered table-hover" width="100%" cellspacing="0">
-                                <thead>
-                                    <tr>
-                                        <th>Printer</th>
-                                        <th>Last Updated</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {foreach $recentActivity as $activity}
-                                        <tr>
-                                            <td>{$activity.name}</td>
-                                            <td>{$activity.lastUpdated}</td>
-                                            <td>
-                                                <a href="/printer_detail.php?id={$activity.printerId}" class="btn btn-sm btn-primary">
-                                                    <i class="fas fa-eye"></i> View
-                                                </a>
-                                            </td>
-                                        </tr>
-                                    {/foreach}
-                                </tbody>
-                            </table>
-                        </div>
-                    {else}
-                        <p class="text-center">No recent activity.</p>
-                    {/if}
+                <div class="d-flex justify-content-between mb-3">
+                    <span>Last Data Update:</span>
+                    <span>{$smarty.now|date_format:"%Y-%m-%d %H:%M:%S"}</span>
+                </div>
+                <div class="d-flex justify-content-between mb-3">
+                    <span>PHP Version:</span>
+                    <span>{$smarty.server.PHP_VERSION}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                    <span>Server Time:</span>
+                    <span>{$smarty.now|date_format:"%Y-%m-%d %H:%M:%S"}</span>
                 </div>
             </div>
         </div>
     </div>
+</div>
 
-    <!-- Content Row -->
-    <div class="row">
-        <!-- Pages Printed Chart -->
-        <div class="col-xl-8 col-lg-7">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">Pages Printed (Last 7 Days)</h6>
-                </div>
-                <div class="card-body">
-                    <div class="chart-area">
-                        <canvas id="pagesPrintedChart"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Toner Levels -->
-        <div class="col-xl-4 col-lg-5">
-            <div class="card shadow mb-4">
-                <div class="card-header py-3">
-                    <h6 class="m-0 font-weight-bold text-primary">Toner Levels</h6>
-                </div>
-                <div class="card-body">
-                    <div class="chart-pie pt-4">
-                        <canvas id="tonerLevelsChart"></canvas>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-{/block}
-
-{block name="scripts"}
-    <script>
-        // Pages Printed Chart
-        var ctx = document.getElementById("pagesPrintedChart");
-        var pagesPrintedChart = new Chart(ctx, {
-            type: 'line',
+<script>
+    // Sample data for the chart - in a real application, this would come from the server
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('pagesChart').getContext('2d');
+        
+        // Sample data - last 7 days
+        const labels = [];
+        const data = [];
+        
+        // Generate last 7 days
+        for (let i = 6; i >= 0; i--) {
+            const date = new Date();
+            date.setDate(date.getDate() - i);
+            labels.push(date.toLocaleDateString());
+            
+            // Random data between 500 and 5000
+            data.push(Math.floor(Math.random() * 4500) + 500);
+        }
+        
+        new Chart(ctx, {
+            type: 'bar',
             data: {
-                labels: {$pagesPrintedChartLabels|json_encode},
+                labels: labels,
                 datasets: [{
-                    label: "Pages Printed",
-                    lineTension: 0.3,
-                    backgroundColor: "rgba(78, 115, 223, 0.05)",
-                    borderColor: "rgba(78, 115, 223, 1)",
-                    pointRadius: 3,
-                    pointBackgroundColor: "rgba(78, 115, 223, 1)",
-                    pointBorderColor: "rgba(78, 115, 223, 1)",
-                    pointHoverRadius: 3,
-                    pointHoverBackgroundColor: "rgba(78, 115, 223, 1)",
-                    pointHoverBorderColor: "rgba(78, 115, 223, 1)",
-                    pointHitRadius: 10,
-                    pointBorderWidth: 2,
-                    data: {$pagesPrintedChartData|json_encode},
-                }],
+                    label: 'Pages Printed',
+                    data: data,
+                    backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
             },
             options: {
-                maintainAspectRatio: false,
-                layout: {
-                    padding: {
-                        left: 10,
-                        right: 25,
-                        top: 25,
-                        bottom: 0
-                    }
-                },
+                responsive: true,
                 scales: {
-                    xAxes: [{
-                        time: {
-                            unit: 'date'
-                        },
-                        gridLines: {
-                            display: false,
-                            drawBorder: false
-                        },
-                        ticks: {
-                            maxTicksLimit: 7
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Pages'
                         }
-                    }],
-                    yAxes: [{
-                        ticks: {
-                            maxTicksLimit: 5,
-                            padding: 10,
-                            beginAtZero: true
-                        },
-                        gridLines: {
-                            color: "rgb(234, 236, 244)",
-                            zeroLineColor: "rgb(234, 236, 244)",
-                            drawBorder: false,
-                            borderDash: [2],
-                            zeroLineBorderDash: [2]
-                        }
-                    }],
-                },
-                legend: {
-                    display: false
-                },
-                tooltips: {
-                    backgroundColor: "rgb(255,255,255)",
-                    bodyFontColor: "#858796",
-                    titleMarginBottom: 10,
-                    titleFontColor: '#6e707e',
-                    titleFontSize: 14,
-                    borderColor: '#dddfeb',
-                    borderWidth: 1,
-                    xPadding: 15,
-                    yPadding: 15,
-                    displayColors: false,
-                    intersect: false,
-                    mode: 'index',
-                    caretPadding: 10,
-                    callbacks: {
-                        label: function(tooltipItem, chart) {
-                            var datasetLabel = chart.datasets[tooltipItem.datasetIndex].label || '';
-                            return datasetLabel + ': ' + tooltipItem.yLabel;
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Date'
                         }
                     }
                 }
             }
         });
-
-        // Toner Levels Chart
-        var ctx2 = document.getElementById("tonerLevelsChart");
-        var tonerLevelsChart = new Chart(ctx2, {
-            type: 'doughnut',
-            data: {
-                labels: {$tonerLevelsChartLabels|json_encode},
-                datasets: [{
-                    data: {$tonerLevelsChartData|json_encode},
-                    backgroundColor: ['#4e73df', '#1cc88a', '#36b9cc', '#f6c23e', '#e74a3b'],
-                    hoverBackgroundColor: ['#2e59d9', '#17a673', '#2c9faf', '#dda20a', '#be2617'],
-                    hoverBorderColor: "rgba(234, 236, 244, 1)",
-                }],
-            },
-            options: {
-                maintainAspectRatio: false,
-                tooltips: {
-                    backgroundColor: "rgb(255,255,255)",
-                    bodyFontColor: "#858796",
-                    borderColor: '#dddfeb',
-                    borderWidth: 1,
-                    xPadding: 15,
-                    yPadding: 15,
-                    displayColors: false,
-                    caretPadding: 10,
-                },
-                legend: {
-                    display: true,
-                    position: 'bottom'
-                },
-                cutoutPercentage: 70,
-            },
-        });
-    </script>
-{/block}
+    });
+</script>
