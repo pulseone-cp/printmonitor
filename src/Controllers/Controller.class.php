@@ -130,8 +130,14 @@ abstract class Controller
             $this->smarty->assign($key, $value);
         }
         
-        // Display template
-        $this->smarty->display($template . '.tpl');
+        // Special case for login page which has its own complete HTML structure
+        if ($template === 'login') {
+            // Display login template directly
+            $this->smarty->display($template . '.tpl');
+        } else {
+            // Display layout template with the specific page template included
+            $this->smarty->display('layout.tpl');
+        }
     }
     
     /**

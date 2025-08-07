@@ -316,7 +316,7 @@ class OID
      * @param array $data OID data
      * @return OID OID object
      */
-    private static function fromArray(array $data): OID
+    public static function fromArray(array $data): OID
     {
         $oid = new self();
         $oid->oidId = (int)$data['oidId'];
