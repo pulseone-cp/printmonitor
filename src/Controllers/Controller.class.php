@@ -62,7 +62,11 @@ abstract class Controller
     protected function requireAuthentication(): void
     {
         if (!$this->isAuthenticated()) {
-            $this->redirect('index.php');
+            // Get current URL to redirect back after login
+            $currentUrl = $_SERVER['REQUEST_URI'] ?? 'index.php';
+            
+            // Redirect to login page
+            $this->redirect('index.php?page=login&redirect=' . urlencode($currentUrl));
             exit;
         }
     }
@@ -74,8 +78,19 @@ abstract class Controller
      */
     protected function requireAdmin(): void
     {
+        if (!$this->isAuthenticated()) {
+            // Get current URL to redirect back after login
+            $currentUrl = $_SERVER['REQUEST_URI'] ?? 'index.php';
+            
+            // Redirect to login page
+            $this->redirect('index.php?page=login&redirect=' . urlencode($currentUrl));
+            exit;
+        }
+        
         if (!$this->isAdmin()) {
-            $this->redirect('index.php');
+            // User is authenticated but not an admin
+            // Redirect to dashboard with error message
+            $this->redirect('index.php?error=' . urlencode('You do not have permission to access this page'));
             exit;
         }
     }

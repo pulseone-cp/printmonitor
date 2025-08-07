@@ -13,6 +13,10 @@ if (!defined('DB_PREFIX')) {
     define('DB_PREFIX', '');
 }
 
+// Make sure DB_PREFIX is accessible globally
+global $DB_PREFIX;
+$DB_PREFIX = defined('DB_PREFIX') ? DB_PREFIX : '';
+
 require_once __DIR__ . "/Database/_import.php";
 require_once __DIR__ . "/Auth/_import.php";
 require_once __DIR__ . "/Models/_import.php";

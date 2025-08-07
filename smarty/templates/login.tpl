@@ -40,7 +40,7 @@
                     </div>
                 {/if}
                 
-                <form method="post" action="{getRelativeUrl('index.php')}">
+                <form method="post" action="{getRelativeUrl('index.php?page=login')}">
                     <div class="mb-3">
                         <label for="username" class="form-label">Username</label>
                         <input type="text" class="form-control" id="username" name="username" required>

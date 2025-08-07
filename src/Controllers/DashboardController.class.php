@@ -18,7 +18,7 @@ class DashboardController extends Controller
     {
         // Require authentication
         $this->requireAuthentication();
-        
+
         // Get printer count
         $printers = Printer::getAll();
         $printerCount = count($printers);

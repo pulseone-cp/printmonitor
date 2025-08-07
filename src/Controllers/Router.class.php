@@ -32,6 +32,9 @@ class Router
         
         // Route to appropriate controller based on page
         switch ($page) {
+            case 'login':
+                $controller = new AuthController();
+                break;
             case 'printers':
                 $controller = new PrinterController();
                 break;
@@ -45,7 +48,7 @@ class Router
                 $controller = new DashboardController();
                 break;
         }
-        
+
         // Handle request
         $controller->handle();
     }
@@ -57,12 +60,20 @@ class Router
      */
     private function needsSetup(): bool
     {
-        global $d;
+        // Check if setup is marked as complete in the session
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        
+        if (isset($_SESSION['setup']['setup_complete']) && $_SESSION['setup']['setup_complete']) {
+            return false;
+        }
+        
+        global $d, $DB_PREFIX;
         
         try {
             // Try to query the user table to see if it exists
-            $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
-            $d->query("SELECT 1 FROM {$prefix}user LIMIT 1");
+            $d->query("SELECT 1 FROM {$DB_PREFIX}user LIMIT 1");
             return false;
         } catch (\Database\DatabaseQueryException $e) {
             // Table doesn't exist, setup needed

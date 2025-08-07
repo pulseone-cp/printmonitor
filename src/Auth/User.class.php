@@ -23,19 +23,18 @@ class User
      */
     public static function authenticate(string $username, string $password): ?User
     {
-        global $d;
+        global $d, $DB_PREFIX;
         
-        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
         $userData = $d->fetchOnePDO(
             "SELECT userId, username, password, email, isAdmin, lastLogin, active 
-             FROM {$prefix}user 
+             FROM {$DB_PREFIX}user 
              WHERE username = ? AND active = 1", 
             [$username]
         );
         
         if ($userData && password_verify($password, $userData['password'])) {
             // Update last login time
-            $d->query("UPDATE {$prefix}user SET lastLogin = NOW() WHERE userId = {$userData['userId']}");
+            $d->query("UPDATE {$DB_PREFIX}user SET lastLogin = NOW() WHERE userId = {$userData['userId']}");
             
             // Create and return user object
             $user = new self();
@@ -64,12 +63,11 @@ class User
         }
         
         if (isset($_SESSION['user_id'])) {
-            global $d;
+            global $d, $DB_PREFIX;
             
-            $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
             $userData = $d->fetchOnePDO(
                 "SELECT userId, username, email, isAdmin, lastLogin, active 
-                 FROM {$prefix}user 
+                 FROM {$DB_PREFIX}user 
                  WHERE userId = ? AND active = 1", 
                 [$_SESSION['user_id']]
             );
@@ -201,12 +199,11 @@ class User
      */
     public static function create(string $username, string $password, ?string $email = null, bool $isAdmin = false): ?int
     {
-        global $d;
+        global $d, $DB_PREFIX;
         
         // Check if username already exists
-        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
         $existingUser = $d->fetchOnePDO(
-            "SELECT userId FROM {$prefix}user WHERE username = ?", 
+            "SELECT userId FROM {$DB_PREFIX}user WHERE username = ?", 
             [$username]
         );
         
@@ -219,7 +216,7 @@ class User
         
         // Insert new user
         $d->queryPDO(
-            "INSERT INTO {$prefix}user (username, password, email, isAdmin, created, active) 
+            "INSERT INTO {$DB_PREFIX}user (username, password, email, isAdmin, created, active) 
              VALUES (?, ?, ?, ?, NOW(), 1)",
             [$username, $hashedPassword, $email, $isAdmin ? 1 : 0]
         );
@@ -236,15 +233,14 @@ class User
      */
     public static function updatePassword(int $userId, string $newPassword): bool
     {
-        global $d;
+        global $d, $DB_PREFIX;
         
         // Hash new password
         $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
         
         // Update password
-        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
         $d->queryPDO(
-            "UPDATE {$prefix}user SET password = ? WHERE userId = ?",
+            "UPDATE {$DB_PREFIX}user SET password = ? WHERE userId = ?",
             [$hashedPassword, $userId]
         );
         
@@ -259,10 +255,9 @@ class User
      */
     public static function getAll(bool $activeOnly = true): array
     {
-        global $d;
+        global $d, $DB_PREFIX;
         
-        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
-        $query = "SELECT userId, username, email, isAdmin, lastLogin, created, active FROM {$prefix}user";
+        $query = "SELECT userId, username, email, isAdmin, lastLogin, created, active FROM {$DB_PREFIX}user";
         
         if ($activeOnly) {
             $query .= " WHERE active = 1";
@@ -281,12 +276,11 @@ class User
      */
     public static function getById(int $userId): ?array
     {
-        global $d;
+        global $d, $DB_PREFIX;
         
-        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
         return $d->fetchOnePDO(
             "SELECT userId, username, email, isAdmin, lastLogin, created, active 
-             FROM {$prefix}user 
+             FROM {$DB_PREFIX}user 
              WHERE userId = ?",
             [$userId]
         );
@@ -301,11 +295,10 @@ class User
      */
     public static function setActive(int $userId, bool $active): bool
     {
-        global $d;
+        global $d, $DB_PREFIX;
         
-        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
         $d->queryPDO(
-            "UPDATE {$prefix}user SET active = ? WHERE userId = ?",
+            "UPDATE {$DB_PREFIX}user SET active = ? WHERE userId = ?",
             [$active ? 1 : 0, $userId]
         );
         
@@ -321,11 +314,10 @@ class User
      */
     public static function setAdmin(int $userId, bool $isAdmin): bool
     {
-        global $d;
+        global $d, $DB_PREFIX;
         
-        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
         $d->queryPDO(
-            "UPDATE {$prefix}user SET isAdmin = ? WHERE userId = ?",
+            "UPDATE {$DB_PREFIX}user SET isAdmin = ? WHERE userId = ?",
             [$isAdmin ? 1 : 0, $userId]
         );
         
