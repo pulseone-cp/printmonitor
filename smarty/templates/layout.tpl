@@ -128,7 +128,7 @@
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link {if $page == 'templates'}active{/if}" href="{getRelativeUrl('index.php?page=templates')}">
+                            <a class="nav-link {if $page == 'templates'}active{/if}" href="{getRelativeUrl('index.php?page=oids&action=templates')}">
                                 <i class="bi bi-file-earmark-text me-2"></i>
                                 OID Templates
                             </a>
@@ -153,7 +153,7 @@
                     </h6>
                     <ul class="nav flex-column mb-2">
                         <li class="nav-item">
-                            <a class="nav-link" href="{getRelativeUrl('api/documentation.php')}" target="_blank">
+                            <a class="nav-link" href="{getRelativeUrl('api.php?endpoint=documentation')}">
                                 <i class="bi bi-file-earmark-code me-2"></i>
                                 API Documentation
                             </a>

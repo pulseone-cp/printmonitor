@@ -195,14 +195,21 @@ class OID
             return $this->oidId !== null;
         } else {
             // Update existing OID
-            $d->queryPDO(
-                "UPDATE {$prefix}oid 
-                 SET name = ?, oidString = ?, description = ?, type = ?, active = ? 
-                 WHERE oidId = ?",
-                [$this->name, $this->oidString, $this->description, $this->type, $this->active ? 1 : 0, $this->oidId]
-            );
-            
-            return $d->getLink()->affected_rows > 0;
+            try {
+                $d->queryPDO(
+                    "UPDATE {$prefix}oid 
+                     SET name = ?, oidString = ?, description = ?, type = ?, active = ? 
+                     WHERE oidId = ?",
+                    [$this->name, $this->oidString, $this->description, $this->type, $this->active ? 1 : 0, $this->oidId]
+                );
+                
+                // If we got here, the query was successful, even if no rows were affected
+                // (which would happen if no values were changed)
+                return true;
+            } catch (\Exception $e) {
+                // Only return false if there was an actual error
+                return false;
+            }
         }
     }
     
@@ -220,12 +227,19 @@ class OID
         global $d;
         
         $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
-        $d->queryPDO(
-            "DELETE FROM {$prefix}oid WHERE oidId = ?",
-            [$this->oidId]
-        );
         
-        return $d->getLink()->affected_rows > 0;
+        try {
+            $d->queryPDO(
+                "DELETE FROM {$prefix}oid WHERE oidId = ?",
+                [$this->oidId]
+            );
+            
+            // If we got here, the query was successful, even if no rows were affected
+            return true;
+        } catch (\Exception $e) {
+            // Only return false if there was an actual error
+            return false;
+        }
     }
     
     /**
@@ -734,13 +748,19 @@ class OIDTemplate
         );
         
         // Create new assignment
-        $d->queryPDO(
-            "INSERT INTO {$prefix}printer_template (printerId, templateId, created) 
-             VALUES (?, ?, NOW())",
-            [$printerId, $this->templateId]
-        );
-        
-        return $d->getLink()->affected_rows > 0;
+        try {
+            $d->queryPDO(
+                "INSERT INTO {$prefix}printer_template (printerId, templateId, created) 
+                 VALUES (?, ?, NOW())",
+                [$printerId, $this->templateId]
+            );
+            
+            // If we got here, the query was successful, even if no rows were affected
+            return true;
+        } catch (\Exception $e) {
+            // Only return false if there was an actual error
+            return false;
+        }
     }
     
     /**
