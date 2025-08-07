@@ -40,6 +40,12 @@
                     </div>
                 {/if}
                 
+                {if isset($smarty.get.message)}
+                    <div class="alert alert-success">
+                        {$smarty.get.message}
+                    </div>
+                {/if}
+                
                 <form method="post" action="{getRelativeUrl('index.php?page=login')}">
                     <div class="mb-3">
                         <label for="username" class="form-label">Username</label>

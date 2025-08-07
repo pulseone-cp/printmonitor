@@ -14,6 +14,13 @@ class Router
      */
     public function route(): void
     {
+        // Handle logout globally before any other checks
+        if (isset($_GET['logout'])) {
+            \Auth\User::logout();
+            $this->redirect('index.php?page=login&message=' . urlencode('You have been logged out.'));
+            return;
+        }
+        
         // Check if setup is needed
         if ($this->needsSetup() && !$this->isSetupPage()) {
             $this->redirect('setup.php');

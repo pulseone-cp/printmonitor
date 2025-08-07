@@ -65,11 +65,14 @@ class OIDController extends Controller
     {
         // Get all OIDs
         $oids = OID::getAll(false);
+        // Get all OID templates (include inactive)
+        $templates = OIDTemplate::getAll(false);
         
         // Render OIDs template
         $this->render('oids', [
             'pageTitle' => 'OID Management',
-            'oids' => $oids
+            'oids' => $oids,
+            'templates' => $templates
         ]);
     }
     
