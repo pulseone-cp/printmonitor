@@ -2,26 +2,207 @@
 /**
  * Setup script for the printer monitoring system
  * 
- * This script initializes the database with the necessary tables and creates an admin user with a random password.
+ * This script provides a multi-step setup process for the printer monitoring system,
+ * including requirements checking, database configuration, table creation, and admin user creation.
  * 
  * @author Junie
- * @version 1.0
+ * @version 1.1
  */
+
+// Skip bootstrap redirect check for setup page
+define('SETUP_PAGE', true);
 
 // Include bootstrap to get database connection
 require_once __DIR__ . '/src/bootstrap.php';
 
-// Global database connection
-global $d;
+// Global database connection and Smarty instance
+global $d, $s;
 
-// Function to create tables
-function createTables(): void {
+// Get current step from GET or POST
+$currentStep = isset($_GET['step']) ? (int)$_GET['step'] : (isset($_POST['step']) ? (int)$_POST['step'] : 1);
+
+// Validate step range
+if ($currentStep < 1 || $currentStep > 5) {
+    $currentStep = 1;
+}
+
+// Check if setup is already complete
+if (Config::isSetupComplete() && !isset($_GET['force'])) {
+    // Redirect to index page
+    header('Location: index.php');
+    exit;
+}
+
+// Process form submissions
+$tablePrefix = '';
+$randomPassword = bin2hex(random_bytes(8));
+$adminUsername = 'admin';
+$adminPassword = $randomPassword;
+$adminEmail = 'admin@example.com';
+
+// Handle step processing
+switch ($currentStep) {
+    case 1:
+        // Check requirements
+        $requirements = checkRequirements();
+        $s->assign('requirements', $requirements);
+        
+        // If all requirements are met, allow proceeding to next step
+        if ($requirements['all_passed']) {
+            $s->assign('canProceed', true);
+        }
+        break;
+        
+    case 2:
+        // Database configuration
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            // Get table prefix from form
+            $tablePrefix = isset($_POST['tablePrefix']) ? trim($_POST['tablePrefix']) : '';
+            
+            // Save table prefix to config
+            Config::setTablePrefix($tablePrefix);
+            
+            // Redirect to next step
+            header('Location: setup.php?step=3');
+            exit;
+        } else {
+            // Get table prefix from config
+            $tablePrefix = Config::getTablePrefix();
+        }
+        
+        // Get database settings
+        $dbSettings = [
+            'host' => getenv('DBHOST'),
+            'user' => getenv('DBUSER'),
+            'name' => getenv('DBNAME'),
+            'password' => !empty(getenv('DBPASSWORD'))
+        ];
+        
+        $s->assign('tablePrefix', $tablePrefix);
+        $s->assign('dbSettings', $dbSettings);
+        break;
+        
+    case 3:
+        // Create tables
+        $tablePrefix = Config::getTablePrefix();
+        $s->assign('tablePrefix', $tablePrefix);
+        
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            // Create tables
+            $tableResults = createTables($tablePrefix);
+            $allTablesCreated = !in_array(false, $tableResults);
+            
+            $s->assign('tableResults', $tableResults);
+            $s->assign('allTablesCreated', $allTablesCreated);
+        }
+        break;
+        
+    case 4:
+        // Create admin user
+        $tablePrefix = Config::getTablePrefix();
+        $s->assign('tablePrefix', $tablePrefix);
+        $s->assign('randomPassword', $randomPassword);
+        
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            // Get admin user details from form
+            $adminUsername = isset($_POST['adminUsername']) ? trim($_POST['adminUsername']) : 'admin';
+            $adminPassword = isset($_POST['adminPassword']) ? $_POST['adminPassword'] : $randomPassword;
+            $adminEmail = isset($_POST['adminEmail']) ? trim($_POST['adminEmail']) : 'admin@example.com';
+            
+            // Create admin user
+            try {
+                $adminCreated = createAdminUser($adminUsername, $adminPassword, $adminEmail);
+                $s->assign('adminCreated', $adminCreated);
+                $s->assign('adminUsername', $adminUsername);
+                $s->assign('adminPassword', $adminPassword);
+            } catch (Exception $e) {
+                $s->assign('adminError', $e->getMessage());
+            }
+        }
+        break;
+        
+    case 5:
+        // Finalize setup
+        $tablePrefix = Config::getTablePrefix();
+        $s->assign('tablePrefix', $tablePrefix);
+        
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            // Create default OID templates
+            createDefaultOIDTemplates();
+            
+            // Create Login class
+            createLoginClass();
+            
+            // Mark setup as complete
+            Config::markSetupComplete();
+            
+            $s->assign('setupCompleted', true);
+            $s->assign('adminUsername', $adminUsername);
+            $s->assign('adminPassword', $adminPassword);
+        }
+        break;
+}
+
+// Assign current step to template
+$s->assign('currentStep', $currentStep);
+
+// Display setup template
+$s->display('setup.tpl');
+
+/**
+ * Check if the system meets the requirements
+ * 
+ * @return array The requirements check results
+ */
+function checkRequirements(): array {
     global $d;
     
+    $requirements = [];
+    
+    // Check PHP version
+    $phpVersion = phpversion();
+    $requirements['php_version_value'] = $phpVersion;
+    $requirements['php_version'] = version_compare($phpVersion, '8.4', '>=');
+    
+    // Check PDO extension
+    $requirements['pdo'] = extension_loaded('pdo') && extension_loaded('pdo_mysql');
+    
+    // Check MySQLi extension
+    $requirements['mysqli'] = extension_loaded('mysqli');
+    
+    // Check database connection
     try {
-        // Create users table
-        $d->queryPDO("
-            CREATE TABLE IF NOT EXISTS user (
+        $d->queryPDO("SELECT 1");
+        $requirements['db_connection'] = true;
+    } catch (Exception $e) {
+        $requirements['db_connection'] = false;
+    }
+    
+    // Check if config directory is writable
+    $configDir = __DIR__ . '/config';
+    if (!is_dir($configDir)) {
+        mkdir($configDir, 0755, true);
+    }
+    $requirements['config_writable'] = is_writable($configDir);
+    
+    // Check if all requirements are met
+    $requirements['all_passed'] = !in_array(false, $requirements);
+    
+    return $requirements;
+}
+
+/**
+ * Create database tables
+ * 
+ * @param string $prefix The table prefix
+ * @return array The table creation results
+ */
+function createTables(string $prefix = ''): array {
+    global $d;
+    
+    $tables = [
+        'user' => "
+            CREATE TABLE IF NOT EXISTS {$prefix}user (
                 userId INT AUTO_INCREMENT PRIMARY KEY,
                 username VARCHAR(50) NOT NULL UNIQUE,
                 password VARCHAR(255) NOT NULL,
@@ -31,11 +212,9 @@ function createTables(): void {
                 createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-        ");
-        
-        // Create printer table
-        $d->queryPDO("
-            CREATE TABLE IF NOT EXISTS printer (
+        ",
+        'printer' => "
+            CREATE TABLE IF NOT EXISTS {$prefix}printer (
                 printerId INT AUTO_INCREMENT PRIMARY KEY,
                 name VARCHAR(100) NOT NULL,
                 hostname VARCHAR(255) NOT NULL,
@@ -44,11 +223,9 @@ function createTables(): void {
                 createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-        ");
-        
-        // Create OID template sets table
-        $d->queryPDO("
-            CREATE TABLE IF NOT EXISTS oid_template (
+        ",
+        'oid_template' => "
+            CREATE TABLE IF NOT EXISTS {$prefix}oid_template (
                 oidTemplateId INT AUTO_INCREMENT PRIMARY KEY,
                 name VARCHAR(100) NOT NULL,
                 description TEXT,
@@ -56,11 +233,9 @@ function createTables(): void {
                 createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-        ");
-        
-        // Create OIDs table
-        $d->queryPDO("
-            CREATE TABLE IF NOT EXISTS oid (
+        ",
+        'oid' => "
+            CREATE TABLE IF NOT EXISTS {$prefix}oid (
                 oidId INT AUTO_INCREMENT PRIMARY KEY,
                 oidTemplateId INT NOT NULL,
                 name VARCHAR(100) NOT NULL,
@@ -68,25 +243,21 @@ function createTables(): void {
                 type ENUM('page_count', 'toner_max', 'toner_current') NOT NULL,
                 createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                FOREIGN KEY (oidTemplateId) REFERENCES oid_template(oidTemplateId) ON DELETE CASCADE
+                FOREIGN KEY (oidTemplateId) REFERENCES {$prefix}oid_template(oidTemplateId) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-        ");
-        
-        // Create printer_oid_template table to associate printers with OID templates
-        $d->queryPDO("
-            CREATE TABLE IF NOT EXISTS printer_oid_template (
+        ",
+        'printer_oid_template' => "
+            CREATE TABLE IF NOT EXISTS {$prefix}printer_oid_template (
                 printerId INT NOT NULL,
                 oidTemplateId INT NOT NULL,
                 createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY (printerId, oidTemplateId),
-                FOREIGN KEY (printerId) REFERENCES printer(printerId) ON DELETE CASCADE,
-                FOREIGN KEY (oidTemplateId) REFERENCES oid_template(oidTemplateId) ON DELETE CASCADE
+                FOREIGN KEY (printerId) REFERENCES {$prefix}printer(printerId) ON DELETE CASCADE,
+                FOREIGN KEY (oidTemplateId) REFERENCES {$prefix}oid_template(oidTemplateId) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-        ");
-        
-        // Create statistics table
-        $d->queryPDO("
-            CREATE TABLE IF NOT EXISTS statistic (
+        ",
+        'statistic' => "
+            CREATE TABLE IF NOT EXISTS {$prefix}statistic (
                 statisticId INT AUTO_INCREMENT PRIMARY KEY,
                 printerId INT NOT NULL,
                 timestamp DATETIME NOT NULL,
@@ -95,24 +266,40 @@ function createTables(): void {
                 tonerCurrent INT,
                 tonerPercentage FLOAT,
                 createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (printerId) REFERENCES printer(printerId) ON DELETE CASCADE
+                FOREIGN KEY (printerId) REFERENCES {$prefix}printer(printerId) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-        ");
-        
-        echo "Tables created successfully.\n";
-    } catch (\Database\DatabaseQueryException $e) {
-        die("Error creating tables: " . $e->getMessage() . "\n");
+        "
+    ];
+    
+    $results = [];
+    
+    foreach ($tables as $table => $query) {
+        try {
+            $d->queryPDO($query);
+            $results[$table] = true;
+        } catch (Exception $e) {
+            $results[$table] = false;
+            error_log("Error creating table {$table}: " . $e->getMessage());
+        }
     }
+    
+    return $results;
 }
 
-// Function to create default OID templates
-function createDefaultOIDTemplates(): void {
+/**
+ * Create default OID templates
+ * 
+ * @return bool True if the templates were created, false otherwise
+ */
+function createDefaultOIDTemplates(): bool {
     global $d;
+    
+    $prefix = Config::getTablePrefix();
     
     try {
         // Create default OID template
         $d->queryPDO("
-            INSERT INTO oid_template (name, description, isDefault) 
+            INSERT INTO {$prefix}oid_template (name, description, isDefault) 
             VALUES ('Default', 'Default OID template for most printers', TRUE)
         ");
         
@@ -120,7 +307,7 @@ function createDefaultOIDTemplates(): void {
         
         // Add default OIDs
         $d->queryPDO("
-            INSERT INTO oid (oidTemplateId, name, oidString, type) 
+            INSERT INTO {$prefix}oid (oidTemplateId, name, oidString, type) 
             VALUES 
             (?, 'Page Count 1', '.1.3.6.1.4.1.1347.42.2.5.1.1.3.1', 'page_count'),
             (?, 'Page Count 2', '.1.3.6.1.4.1.1347.43.10.1.1.12.1.1', 'page_count'),
@@ -128,35 +315,48 @@ function createDefaultOIDTemplates(): void {
             (?, 'Toner Current Level', '.1.3.6.1.2.1.43.11.1.1.9.1.1', 'toner_current')
         ", [$templateId, $templateId, $templateId, $templateId]);
         
-        echo "Default OID templates created successfully.\n";
-    } catch (\Database\DatabaseQueryException $e) {
-        die("Error creating default OID templates: " . $e->getMessage() . "\n");
+        return true;
+    } catch (Exception $e) {
+        error_log("Error creating default OID templates: " . $e->getMessage());
+        return false;
     }
 }
 
-// Function to create admin user
-function createAdminUser(): string {
+/**
+ * Create admin user
+ * 
+ * @param string $username The admin username
+ * @param string $password The admin password
+ * @param string $email The admin email
+ * @return bool True if the admin user was created, false otherwise
+ */
+function createAdminUser(string $username, string $password, string $email): bool {
     global $d;
     
-    // Generate random password
-    $password = bin2hex(random_bytes(8));
+    $prefix = Config::getTablePrefix();
     $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
     
     try {
         $d->queryPDO("
-            INSERT INTO user (username, password, email, isAdmin) 
-            VALUES ('admin', ?, 'admin@example.com', TRUE)
-        ", [$hashedPassword]);
+            INSERT INTO {$prefix}user (username, password, email, isAdmin) 
+            VALUES (?, ?, ?, TRUE)
+        ", [$username, $hashedPassword, $email]);
         
-        echo "Admin user created successfully.\n";
-        return $password;
-    } catch (\Database\DatabaseQueryException $e) {
-        die("Error creating admin user: " . $e->getMessage() . "\n");
+        return true;
+    } catch (Exception $e) {
+        error_log("Error creating admin user: " . $e->getMessage());
+        throw new Exception("Failed to create admin user: " . $e->getMessage());
     }
 }
 
-// Create Login class
-function createLoginClass(): void {
+/**
+ * Create Login class
+ * 
+ * @return bool True if the Login class was created, false otherwise
+ */
+function createLoginClass(): bool {
+    $prefix = Config::getTablePrefix();
+    
     $loginClassContent = '<?php
 /**
  * Login class for authentication
@@ -205,7 +405,7 @@ class Login {
         try {
             $user = $d->fetchOnePDO("
                 SELECT userId, username, password, isAdmin 
-                FROM user 
+                FROM ' . $prefix . 'user 
                 WHERE username = ?
             ", [$username]);
             
@@ -216,7 +416,7 @@ class Login {
                 
                 // Update last login
                 $d->queryPDO("
-                    UPDATE user 
+                    UPDATE ' . $prefix . 'user 
                     SET lastLogin = CURRENT_TIMESTAMP 
                     WHERE userId = ?
                 ", [$user["userId"]]);
@@ -255,26 +455,11 @@ class Login {
 }
 ';
     
-    file_put_contents(__DIR__ . '/src/Login.php', $loginClassContent);
-    echo "Login class created successfully.\n";
+    try {
+        file_put_contents(__DIR__ . '/src/Login.php', $loginClassContent);
+        return true;
+    } catch (Exception $e) {
+        error_log("Error creating Login class: " . $e->getMessage());
+        return false;
+    }
 }
-
-// Main execution
-echo "Starting setup...\n";
-
-// Create tables
-createTables();
-
-// Create default OID templates
-createDefaultOIDTemplates();
-
-// Create admin user
-$adminPassword = createAdminUser();
-
-// Create Login class
-createLoginClass();
-
-echo "\nSetup completed successfully!\n";
-echo "Admin username: admin\n";
-echo "Admin password: $adminPassword\n";
-echo "Please save these credentials in a secure location.\n";

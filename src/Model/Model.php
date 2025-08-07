@@ -49,6 +49,14 @@ abstract class Model
     {
         global $d;
         $this->db = $db ?? $d;
+        
+        // Apply table prefix if set
+        if (isset($this->table) && class_exists('Config')) {
+            $prefix = Config::getTablePrefix();
+            if (!empty($prefix)) {
+                $this->table = $prefix . $this->table;
+            }
+        }
     }
     
     /**
