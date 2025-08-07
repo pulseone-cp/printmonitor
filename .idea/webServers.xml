@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="WebServers">
+    <option name="servers">
+      <webServer id="4ffc4a97-961f-4bb6-88c3-35e226a96d47" name="srv-customer-web0.pulseone.cloud" url="https://teststage.gleesh.net/printmonitor">
+        <fileTransfer rootFolder="/home/dockerweb/teststage_gleesh_net/webroot/printmonitor" accessType="SFTP" host="srv-customer-web0.pulseone.cloud" port="49150" sshConfigId="2509e9e3-a805-44c7-b0c3-2cdcc089ecef" sshConfig="root@srv-customer-web0.pulseone.cloud:49150 key" keyPair="true">
+          <advancedOptions>
+            <advancedOptions dataProtectionLevel="Private" keepAliveTimeout="0" passiveMode="true" shareSSLContext="true" />
+          </advancedOptions>
+        </fileTransfer>
+      </webServer>
+    </option>
+  </component>
+</project>
