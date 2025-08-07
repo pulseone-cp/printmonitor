@@ -2,6 +2,17 @@
 //global functions
 require_once __DIR__ . "/functions.php";
 
+// Load config if it exists
+$configFile = __DIR__ . '/../config/config.php';
+if (file_exists($configFile)) {
+    require_once $configFile;
+}
+
+// Ensure DB_PREFIX is defined
+if (!defined('DB_PREFIX')) {
+    define('DB_PREFIX', '');
+}
+
 require_once __DIR__ . "/Database/_import.php";
 require_once __DIR__ . "/Auth/_import.php";
 require_once __DIR__ . "/Models/_import.php";

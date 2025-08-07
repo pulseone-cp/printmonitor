@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . "/bootstrap.php";
+require_once __DIR__ . "/src/bootstrap.php";
 
 // Check if running from CLI
 $isCli = php_sapi_name() === 'cli';
@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['setup']['db_prefix'] = $_POST['db_prefix'] ?? '';
             
             // Create config file with prefix
-            $configDir = __DIR__ . '/../config';
+            $configDir = __DIR__ . '/config';
             if (!is_dir($configDir)) {
                 mkdir($configDir, 0755, true);
             }
@@ -273,8 +273,8 @@ if ($currentStep === 'finish' && $_SESSION['setup']['admin_created']) {
                                 ],
                                 'Config Directory Writable' => [
                                     'required' => 'Writable',
-                                    'current' => is_writable(__DIR__ . '/../config') || is_writable(__DIR__ . '/..') ? 'Writable' : 'Not Writable',
-                                    'status' => is_writable(__DIR__ . '/../config') || is_writable(__DIR__ . '/..')
+                                    'current' => is_writable(__DIR__ . '/config') || is_writable(__DIR__) ? 'Writable' : 'Not Writable',
+                                    'status' => is_writable(__DIR__ . '/config') || is_writable(__DIR__)
                                 ]
                             ];
                             

@@ -1,11 +1,7 @@
 <?php
-require_once __DIR__ . "/bootstrap.php";
+require_once __DIR__ . "/src/bootstrap.php";
 
-// Load config if it exists
-$configFile = __DIR__ . '/../config/config.php';
-if (file_exists($configFile)) {
-    require_once $configFile;
-}
+// Config is now loaded in bootstrap.php
 
 // Set content type to JSON
 header('Content-Type: application/json');
