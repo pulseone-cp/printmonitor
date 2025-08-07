@@ -22,7 +22,7 @@ global $s;
 // Check if user is logged in
 if (!Login::isLoggedIn()) {
     // Redirect to login page
-    header('Location: /login.php');
+    header('Location: ' . getRelativeUrl('login.php'));
     exit;
 }
 
@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash_type'] = 'success';
             
             // Redirect to printer list
-            header('Location: /printers.php');
+            header('Location: ' . getRelativeUrl('printers.php'));
             exit;
         } else {
             $errors[] = 'Failed to add printer.';

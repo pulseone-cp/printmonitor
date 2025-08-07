@@ -19,5 +19,5 @@ $_SESSION['flash_message'] = 'You have been successfully logged out.';
 $_SESSION['flash_type'] = 'info';
 
 // Redirect to login page
-header('Location: /login.php');
+header('Location: ' . getRelativeUrl('login.php'));
 exit;

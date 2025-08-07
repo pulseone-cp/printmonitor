@@ -22,14 +22,14 @@ global $s;
 // Check if user is logged in
 if (!Login::isLoggedIn()) {
     // Redirect to login page
-    header('Location: /login.php');
+    header('Location: ' . getRelativeUrl('login.php'));
     exit;
 }
 
 // Check if this is a POST request
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     // Redirect to add printer page
-    header('Location: /printer_add.php');
+    header('Location: ' . getRelativeUrl('printer_add.php'));
     exit;
 }
 
@@ -96,5 +96,5 @@ if (empty($errors)) {
 }
 
 // Redirect to printer list
-header('Location: /printers.php');
+header('Location: ' . getRelativeUrl('printers.php'));
 exit;

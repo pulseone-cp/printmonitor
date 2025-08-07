@@ -21,7 +21,7 @@ global $s;
 // Check if user is logged in
 if (!Login::isLoggedIn()) {
     // Redirect to login page
-    header('Location: /login.php');
+    header('Location: ' . getRelativeUrl('login.php'));
     exit;
 }
 
@@ -30,7 +30,7 @@ if (!Login::isAdmin()) {
     // Redirect to dashboard
     $_SESSION['flash_message'] = 'You do not have permission to access the user management page.';
     $_SESSION['flash_type'] = 'danger';
-    header('Location: /index.php');
+    header('Location: ' . getRelativeUrl('index.php'));
     exit;
 }
 

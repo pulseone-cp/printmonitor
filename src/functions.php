@@ -178,6 +178,39 @@ function getHttpHost(): string
 	return $_SERVER["HTTP_HOST"];
 }
 
+/**
+ * Get the base path of the application
+ * This is useful when the application is installed in a subdirectory
+ * @return string The base path with trailing slash
+ */
+function getBasePath(): string
+{
+	$scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
+	$scriptDir = dirname($scriptName);
+	
+	// If we're at the root, return an empty string
+	if ($scriptDir === '/' || $scriptDir === '\\') {
+		return '';
+	}
+	
+	// Otherwise, return the directory with a trailing slash
+	return rtrim($scriptDir, '/\\') . '/';
+}
+
+/**
+ * Generate a relative URL for redirections
+ * @param string $path The path to redirect to (without leading slash)
+ * @return string The relative URL
+ */
+function getRelativeUrl(string $path): string
+{
+	// Remove leading slash if present
+	$path = ltrim($path, '/');
+	
+	// Combine base path with the provided path
+	return getBasePath() . $path;
+}
+
 function getMimeType($filename)
 {
 	$mimetype = false;

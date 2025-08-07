@@ -7,6 +7,9 @@ require_once __DIR__ . "/Database/_import.php";
 // Load configuration class
 require_once __DIR__ . "/Config.php";
 
+// Load Login class
+require_once __DIR__ . "/Login.php";
+
 // vendor libs
 require_once __DIR__ . '/Vendor/kint/kint.phar';
 
@@ -33,10 +36,21 @@ $s->setCacheDir(__DIR__ . '/../smarty/cache/');
 if (isTestServer())
 	$s->force_compile = true;
 
+// Assign common URLs to Smarty for templates
+$s->assign('loginUrl', getRelativeUrl('login.php'));
+$s->assign('logoutUrl', getRelativeUrl('logout.php'));
+$s->assign('indexUrl', getRelativeUrl('index.php'));
+$s->assign('printersUrl', getRelativeUrl('printers.php'));
+$s->assign('templatesUrl', getRelativeUrl('templates.php'));
+$s->assign('usersUrl', getRelativeUrl('users.php'));
+$s->assign('importUrl', getRelativeUrl('import.php'));
+$s->assign('apiInfoUrl', getRelativeUrl('api_info.php'));
+$s->assign('baseUrl', getBasePath());
+
 // Check if the application has been set up
 // Skip redirect if we're already on the setup page (SETUP_PAGE constant is defined)
 if (!defined('SETUP_PAGE') && !Config::isSetupComplete()) {
-    header('Location: /setup.php');
+    header('Location: ' . getRelativeUrl('setup.php'));
     exit;
 }
 

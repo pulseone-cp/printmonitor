@@ -56,7 +56,7 @@
 </head>
 <body class="text-center">
     <main class="form-signin">
-        <form action="/login.php" method="post">
+        <form action="{$loginFormAction}" method="post">
             <div class="logo">
                 <i class="fas fa-print"></i>
             </div>

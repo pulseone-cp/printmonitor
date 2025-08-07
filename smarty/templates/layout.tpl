@@ -88,16 +88,16 @@
 </head>
 <body>
     <header class="navbar navbar-dark sticky-top bg-dark flex-md-nowrap p-0 shadow">
-        <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3" href="/">Printer Monitor</a>
+        <a class="navbar-brand col-md-3 col-lg-2 me-0 px-3" href="{$baseUrl}">Printer Monitor</a>
         <button class="navbar-toggler position-absolute d-md-none collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#sidebarMenu" aria-controls="sidebarMenu" aria-expanded="false" aria-label="Toggle navigation">
             <span class="navbar-toggler-icon"></span>
         </button>
         <div class="navbar-nav">
             <div class="nav-item text-nowrap">
                 {if isset($smarty.session.user_id)}
-                    <a class="nav-link px-3" href="/logout.php">Sign out</a>
+                    <a class="nav-link px-3" href="{$logoutUrl}">Sign out</a>
                 {else}
-                    <a class="nav-link px-3" href="/login.php">Sign in</a>
+                    <a class="nav-link px-3" href="{$loginUrl}">Sign in</a>
                 {/if}
             </div>
         </div>
@@ -109,26 +109,26 @@
                 <div class="position-sticky pt-3 sidebar-sticky">
                     <ul class="nav flex-column">
                         <li class="nav-item">
-                            <a class="nav-link {if $activePage == 'dashboard'}active{/if}" href="/index.php">
+                            <a class="nav-link {if $activePage == 'dashboard'}active{/if}" href="{$indexUrl}">
                                 <i class="fas fa-tachometer-alt me-2"></i>
                                 Dashboard
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link {if $activePage == 'printers'}active{/if}" href="/printers.php">
+                            <a class="nav-link {if $activePage == 'printers'}active{/if}" href="{$printersUrl}">
                                 <i class="fas fa-print me-2"></i>
                                 Printers
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link {if $activePage == 'templates'}active{/if}" href="/templates.php">
+                            <a class="nav-link {if $activePage == 'templates'}active{/if}" href="{$templatesUrl}">
                                 <i class="fas fa-clipboard-list me-2"></i>
                                 OID Templates
                             </a>
                         </li>
                         {if isset($smarty.session.is_admin) && $smarty.session.is_admin}
                             <li class="nav-item">
-                                <a class="nav-link {if $activePage == 'users'}active{/if}" href="/users.php">
+                                <a class="nav-link {if $activePage == 'users'}active{/if}" href="{$usersUrl}">
                                     <i class="fas fa-users me-2"></i>
                                     Users
                                 </a>
@@ -141,13 +141,13 @@
                     </h6>
                     <ul class="nav flex-column mb-2">
                         <li class="nav-item">
-                            <a class="nav-link {if $activePage == 'import'}active{/if}" href="/import.php">
+                            <a class="nav-link {if $activePage == 'import'}active{/if}" href="{$importUrl}">
                                 <i class="fas fa-file-import me-2"></i>
                                 Import Printers
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link {if $activePage == 'api'}active{/if}" href="/api_info.php">
+                            <a class="nav-link {if $activePage == 'api'}active{/if}" href="{$apiInfoUrl}">
                                 <i class="fas fa-code me-2"></i>
                                 API Information
                             </a>

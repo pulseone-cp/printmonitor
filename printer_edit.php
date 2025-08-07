@@ -22,7 +22,7 @@ global $s;
 // Check if user is logged in
 if (!Login::isLoggedIn()) {
     // Redirect to login page
-    header('Location: /login.php');
+    header('Location: ' . getRelativeUrl('login.php'));
     exit;
 }
 
@@ -33,7 +33,7 @@ if ($printerId <= 0) {
     // Invalid printer ID, redirect to printer list
     $_SESSION['flash_message'] = 'Invalid printer ID.';
     $_SESSION['flash_type'] = 'danger';
-    header('Location: /printers.php');
+    header('Location: ' . getRelativeUrl('printers.php'));
     exit;
 }
 
@@ -48,7 +48,7 @@ if (!$printer) {
     // Printer not found, redirect to printer list
     $_SESSION['flash_message'] = 'Printer not found.';
     $_SESSION['flash_type'] = 'danger';
-    header('Location: /printers.php');
+    header('Location: ' . getRelativeUrl('printers.php'));
     exit;
 }
 
@@ -100,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['flash_type'] = 'success';
                 
                 // Redirect to printer list
-                header('Location: /printers.php');
+                header('Location: ' . getRelativeUrl('printers.php'));
                 exit;
             } else {
                 $errors[] = 'Failed to update printer.';

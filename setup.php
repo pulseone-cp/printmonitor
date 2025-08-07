@@ -33,12 +33,17 @@ if (Config::isSetupComplete() && !isset($_GET['force'])) {
     exit;
 }
 
+// Start session for state persistence
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 // Process form submissions
-$tablePrefix = '';
-$randomPassword = bin2hex(random_bytes(8));
-$adminUsername = 'admin';
+$tablePrefix = isset($_SESSION['tablePrefix']) ? $_SESSION['tablePrefix'] : '';
+$randomPassword = isset($_SESSION['adminPassword']) ? $_SESSION['adminPassword'] : bin2hex(random_bytes(8));
+$adminUsername = isset($_SESSION['adminUsername']) ? $_SESSION['adminUsername'] : 'admin';
 $adminPassword = $randomPassword;
-$adminEmail = 'admin@example.com';
+$adminEmail = isset($_SESSION['adminEmail']) ? $_SESSION['adminEmail'] : 'admin@example.com';
 
 // Handle step processing
 switch ($currentStep) {
@@ -59,15 +64,19 @@ switch ($currentStep) {
             // Get table prefix from form
             $tablePrefix = isset($_POST['tablePrefix']) ? trim($_POST['tablePrefix']) : '';
             
-            // Save table prefix to config
+            // Save table prefix to config and session
             Config::setTablePrefix($tablePrefix);
+            $_SESSION['tablePrefix'] = $tablePrefix;
             
-            // Redirect to next step
-            header('Location: setup.php?step=3');
-            exit;
+            // Display confirmation before redirecting
+            $s->assign('tablePrefix', $tablePrefix);
+            $s->assign('prefixSaved', true);
         } else {
-            // Get table prefix from config
+            // Get table prefix from config or session
             $tablePrefix = Config::getTablePrefix();
+            if (empty($tablePrefix) && isset($_SESSION['tablePrefix'])) {
+                $tablePrefix = $_SESSION['tablePrefix'];
+            }
         }
         
         // Get database settings
@@ -84,7 +93,8 @@ switch ($currentStep) {
         
     case 3:
         // Create tables
-        $tablePrefix = Config::getTablePrefix();
+        // Get table prefix from session or config
+        $tablePrefix = isset($_SESSION['tablePrefix']) ? $_SESSION['tablePrefix'] : Config::getTablePrefix();
         $s->assign('tablePrefix', $tablePrefix);
         
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -92,14 +102,23 @@ switch ($currentStep) {
             $tableResults = createTables($tablePrefix);
             $allTablesCreated = !in_array(false, $tableResults);
             
+            // Store results in session
+            $_SESSION['tableResults'] = $tableResults;
+            $_SESSION['allTablesCreated'] = $allTablesCreated;
+            
             $s->assign('tableResults', $tableResults);
             $s->assign('allTablesCreated', $allTablesCreated);
+        } else if (isset($_SESSION['tableResults']) && isset($_SESSION['allTablesCreated'])) {
+            // Retrieve results from session if available
+            $s->assign('tableResults', $_SESSION['tableResults']);
+            $s->assign('allTablesCreated', $_SESSION['allTablesCreated']);
         }
         break;
         
     case 4:
         // Create admin user
-        $tablePrefix = Config::getTablePrefix();
+        // Get table prefix from session or config
+        $tablePrefix = isset($_SESSION['tablePrefix']) ? $_SESSION['tablePrefix'] : Config::getTablePrefix();
         $s->assign('tablePrefix', $tablePrefix);
         $s->assign('randomPassword', $randomPassword);
         
@@ -109,22 +128,54 @@ switch ($currentStep) {
             $adminPassword = isset($_POST['adminPassword']) ? $_POST['adminPassword'] : $randomPassword;
             $adminEmail = isset($_POST['adminEmail']) ? trim($_POST['adminEmail']) : 'admin@example.com';
             
+            // Store admin details in session
+            $_SESSION['adminUsername'] = $adminUsername;
+            $_SESSION['adminPassword'] = $adminPassword;
+            $_SESSION['adminEmail'] = $adminEmail;
+            
             // Create admin user
             try {
                 $adminCreated = createAdminUser($adminUsername, $adminPassword, $adminEmail);
+                $_SESSION['adminCreated'] = $adminCreated;
                 $s->assign('adminCreated', $adminCreated);
                 $s->assign('adminUsername', $adminUsername);
                 $s->assign('adminPassword', $adminPassword);
+                $s->assign('adminEmail', $adminEmail);
             } catch (Exception $e) {
                 $s->assign('adminError', $e->getMessage());
+            }
+        } else {
+            // Retrieve admin details from session if available
+            if (isset($_SESSION['adminCreated']) && $_SESSION['adminCreated']) {
+                $s->assign('adminCreated', $_SESSION['adminCreated']);
+                $s->assign('adminUsername', $_SESSION['adminUsername']);
+                $s->assign('adminPassword', $_SESSION['adminPassword']);
+                $s->assign('adminEmail', $_SESSION['adminEmail']);
             }
         }
         break;
         
     case 5:
         // Finalize setup
-        $tablePrefix = Config::getTablePrefix();
+        // Get table prefix from session or config
+        $tablePrefix = isset($_SESSION['tablePrefix']) ? $_SESSION['tablePrefix'] : Config::getTablePrefix();
         $s->assign('tablePrefix', $tablePrefix);
+        
+        // Get admin details from session
+        if (isset($_SESSION['adminUsername'])) {
+            $adminUsername = $_SESSION['adminUsername'];
+            $s->assign('adminUsername', $adminUsername);
+        }
+        
+        if (isset($_SESSION['adminPassword'])) {
+            $adminPassword = $_SESSION['adminPassword'];
+            $s->assign('adminPassword', $adminPassword);
+        }
+        
+        if (isset($_SESSION['adminEmail'])) {
+            $adminEmail = $_SESSION['adminEmail'];
+            $s->assign('adminEmail', $adminEmail);
+        }
         
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Create default OID templates
@@ -136,9 +187,13 @@ switch ($currentStep) {
             // Mark setup as complete
             Config::markSetupComplete();
             
+            // Store completion status in session
+            $_SESSION['setupCompleted'] = true;
+            
             $s->assign('setupCompleted', true);
-            $s->assign('adminUsername', $adminUsername);
-            $s->assign('adminPassword', $adminPassword);
+        } else if (isset($_SESSION['setupCompleted']) && $_SESSION['setupCompleted']) {
+            // Retrieve completion status from session
+            $s->assign('setupCompleted', true);
         }
         break;
 }

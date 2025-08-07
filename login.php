@@ -17,7 +17,7 @@ global $s;
 // Check if user is already logged in
 if (Login::isLoggedIn()) {
     // Redirect to dashboard
-    header('Location: /index.php');
+    header('Location: ' . getRelativeUrl('index.php'));
     exit;
 }
 
@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash_type'] = 'success';
             
             // Redirect to dashboard
-            header('Location: /index.php');
+            header('Location: ' . getRelativeUrl('index.php'));
             exit;
         } else {
             $error = 'Invalid username or password.';
@@ -50,6 +50,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // If we get here, authentication failed
     $s->assign('error', $error);
 }
+
+// Pass the relative URL to the template
+$s->assign('loginFormAction', getRelativeUrl('login.php'));
 
 // Display login form
 $s->display('login.tpl');

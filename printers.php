@@ -24,7 +24,7 @@ global $s;
 // Check if user is logged in
 if (!Login::isLoggedIn()) {
     // Redirect to login page
-    header('Location: /login.php');
+    header('Location: ' . getRelativeUrl('login.php'));
     exit;
 }
 

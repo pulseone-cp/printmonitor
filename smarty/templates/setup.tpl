@@ -173,6 +173,10 @@
                                 <div class="alert alert-success mt-3">
                                     <i class="fas fa-check-circle"></i> All requirements are met!
                                 </div>
+                                
+                                <div class="setup-actions">
+                                    <a href="setup.php?step=2" class="btn btn-primary">Continue</a>
+                                </div>
                             {else}
                                 <div class="alert alert-danger mt-3">
                                     <i class="fas fa-exclamation-circle"></i> Some requirements are not met. Please fix the issues above before continuing.
@@ -191,30 +195,40 @@
                         <div class="step-content">
                             <p>Configure your database settings and table prefix.</p>
                             
-                            <form action="setup.php" method="post">
-                                <input type="hidden" name="step" value="2">
-                                
-                                <div class="mb-3">
-                                    <label for="tablePrefix" class="form-label">Table Prefix</label>
-                                    <input type="text" class="form-control" id="tablePrefix" name="tablePrefix" value="{$tablePrefix|default:''}" placeholder="e.g., pm_">
-                                    <div class="form-text">Optional: Add a prefix to all database tables (e.g., pm_user instead of user).</div>
-                                </div>
-                                
-                                <div class="alert alert-info">
-                                    <i class="fas fa-info-circle"></i> Database connection settings are configured through environment variables:
-                                    <ul>
-                                        <li>DBHOST: {$dbSettings.host|default:'Not set'}</li>
-                                        <li>DBUSER: {$dbSettings.user|default:'Not set'}</li>
-                                        <li>DBNAME: {$dbSettings.name|default:'Not set'}</li>
-                                        <li>DBPASSWORD: {if $dbSettings.password}Set{else}Not set{/if}</li>
-                                    </ul>
-                                    <p>If these settings are incorrect, please update your environment variables and restart the setup.</p>
+                            {if isset($prefixSaved) && $prefixSaved}
+                                <div class="alert alert-success mt-3">
+                                    <i class="fas fa-check-circle"></i> Table prefix saved successfully: {if $tablePrefix}<strong>{$tablePrefix}</strong>{else}<em>No prefix</em>{/if}
                                 </div>
                                 
                                 <div class="setup-actions">
-                                    <button type="submit" class="btn btn-primary">Continue</button>
+                                    <a href="setup.php?step=3" class="btn btn-primary">Continue to Next Step</a>
                                 </div>
-                            </form>
+                            {else}
+                                <form action="setup.php" method="post">
+                                    <input type="hidden" name="step" value="2">
+                                    
+                                    <div class="mb-3">
+                                        <label for="tablePrefix" class="form-label">Table Prefix</label>
+                                        <input type="text" class="form-control" id="tablePrefix" name="tablePrefix" value="{$tablePrefix|default:''}" placeholder="e.g., pm_">
+                                        <div class="form-text">Optional: Add a prefix to all database tables (e.g., pm_user instead of user).</div>
+                                    </div>
+                                    
+                                    <div class="alert alert-info">
+                                        <i class="fas fa-info-circle"></i> Database connection settings are configured through environment variables:
+                                        <ul>
+                                            <li>DBHOST: {$dbSettings.host|default:'Not set'}</li>
+                                            <li>DBUSER: {$dbSettings.user|default:'Not set'}</li>
+                                            <li>DBNAME: {$dbSettings.name|default:'Not set'}</li>
+                                            <li>DBPASSWORD: {if $dbSettings.password}Set{else}Not set{/if}</li>
+                                        </ul>
+                                        <p>If these settings are incorrect, please update your environment variables and restart the setup.</p>
+                                    </div>
+                                    
+                                    <div class="setup-actions">
+                                        <button type="submit" class="btn btn-primary">Save and Continue</button>
+                                    </div>
+                                </form>
+                            {/if}
                         </div>
                     {/if}
                 </div>

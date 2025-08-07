@@ -21,7 +21,7 @@ global $s;
 // Check if user is logged in
 if (!Login::isLoggedIn()) {
     // Redirect to login page
-    header('Location: /login.php');
+    header('Location: ' . getRelativeUrl('login.php'));
     exit;
 }
 
@@ -30,7 +30,7 @@ if (!Login::isAdmin()) {
     // Redirect to dashboard
     $_SESSION['flash_message'] = 'You do not have permission to access the user management page.';
     $_SESSION['flash_type'] = 'danger';
-    header('Location: /index.php');
+    header('Location: ' . getRelativeUrl('index.php'));
     exit;
 }
 
@@ -41,7 +41,7 @@ if ($userId <= 0) {
     // Invalid user ID, redirect to user list
     $_SESSION['flash_message'] = 'Invalid user ID.';
     $_SESSION['flash_type'] = 'danger';
-    header('Location: /users.php');
+    header('Location: ' . getRelativeUrl('users.php'));
     exit;
 }
 
@@ -54,7 +54,7 @@ if (!$userObj->find($userId)) {
     // User not found, redirect to user list
     $_SESSION['flash_message'] = 'User not found.';
     $_SESSION['flash_type'] = 'danger';
-    header('Location: /users.php');
+    header('Location: ' . getRelativeUrl('users.php'));
     exit;
 }
 
@@ -99,7 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash_type'] = 'success';
             
             // Redirect to user list
-            header('Location: /users.php');
+            header('Location: ' . getRelativeUrl('users.php'));
             exit;
         } else {
             $errors[] = 'Failed to update user.';
