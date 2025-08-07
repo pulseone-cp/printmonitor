@@ -47,7 +47,7 @@ class Login {
             $user = $d->fetchOnePDO("
                 SELECT userId, username, password, isAdmin 
                 FROM user 
-                WHERE username = ?
+                WHERE LOWER(username) = LOWER(?)
             ", [$username]);
             
             if ($user && password_verify($password, $user["password"])) {

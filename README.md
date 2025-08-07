@@ -39,6 +39,20 @@ Printer Monitor is a web-based application that allows you to monitor the status
 4. Note the admin username and password displayed after running the setup script
 5. Configure your web server to serve the application from the repository root
 
+### Uninstallation
+
+To completely uninstall the Printer Monitor system, a command-line script is provided:
+
+```
+php uninstall.php
+```
+
+This script will:
+1. Drop all database tables created by the application
+2. Remove the configuration file
+
+**Note:** This script can only be run from the command line (CLI) and will prompt for confirmation before proceeding.
+
 ## Usage
 
 ### Web Interface

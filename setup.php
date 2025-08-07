@@ -36,13 +36,33 @@ if (Config::isSetupComplete() && !isset($_GET['force'])) {
 // Start session for state persistence
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
+    
+    // Check if session contains preexisting variables from a prior setup
+    // and destroy it if necessary
+    $setupVars = ['tablePrefix', 'tableResults', 'allTablesCreated', 
+                 'adminUsername', 'adminPassword', 'adminEmail', 
+                 'adminCreated', 'setupCompleted'];
+    
+    $hasSetupVars = false;
+    foreach ($setupVars as $var) {
+        if (isset($_SESSION[$var])) {
+            $hasSetupVars = true;
+            break;
+        }
+    }
+    
+    if ($hasSetupVars) {
+        // Destroy the session and start a new one
+        Login::logout();
+        session_start();
+    }
 }
 
 // Process form submissions
 $tablePrefix = isset($_SESSION['tablePrefix']) ? $_SESSION['tablePrefix'] : '';
 $randomPassword = isset($_SESSION['adminPassword']) ? $_SESSION['adminPassword'] : bin2hex(random_bytes(8));
 $adminUsername = isset($_SESSION['adminUsername']) ? $_SESSION['adminUsername'] : 'admin';
-$adminPassword = $randomPassword;
+$adminPassword = isset($_SESSION['adminPassword']) ? $_SESSION['adminPassword'] : bin2hex(random_bytes(8));
 $adminEmail = isset($_SESSION['adminEmail']) ? $_SESSION['adminEmail'] : 'admin@example.com';
 
 // Handle step processing
