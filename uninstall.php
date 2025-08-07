@@ -82,19 +82,32 @@ foreach ($tables as $table) {
 echo "\nUnsetting configuration file...\n";
 
 try {
-    // Get the config file path
-    $configFile = __DIR__ . '/config/config.php';
+    // Get the config file paths (both lowercase and uppercase)
+    $configFileLower = __DIR__ . '/config/config.php';
+    $configFileUpper = __DIR__ . '/config/Config.php';
     
-    if (file_exists($configFile)) {
-        // Option 1: Delete the config file
-        if (unlink($configFile)) {
-            echo "  - Configuration file deleted successfully\n";
+    // Check and delete lowercase config file
+    if (file_exists($configFileLower)) {
+        if (unlink($configFileLower)) {
+            echo "  - Configuration file (lowercase) deleted successfully\n";
         } else {
-            echo "  - Failed to delete configuration file\n";
+            echo "  - Failed to delete configuration file (lowercase)\n";
             $success = false;
         }
     } else {
-        echo "  - Configuration file does not exist, skipping\n";
+        echo "  - Configuration file (lowercase) does not exist, skipping\n";
+    }
+    
+    // Check and delete uppercase config file
+    if (file_exists($configFileUpper)) {
+        if (unlink($configFileUpper)) {
+            echo "  - Configuration file (uppercase) deleted successfully\n";
+        } else {
+            echo "  - Failed to delete configuration file (uppercase)\n";
+            $success = false;
+        }
+    } else {
+        echo "  - Configuration file (uppercase) does not exist, skipping\n";
     }
     
     // Option 2: Reset the configuration in memory and save an empty config

@@ -204,6 +204,11 @@
                                     <a href="setup.php?step=3" class="btn btn-primary">Continue to Next Step</a>
                                 </div>
                             {else}
+                                {if isset($configError)}
+                                    <div class="alert alert-danger mt-3">
+                                        <i class="fas fa-exclamation-circle"></i> {$configError}
+                                    </div>
+                                {/if}
                                 <form action="setup.php" method="post">
                                     <input type="hidden" name="step" value="2">
                                     

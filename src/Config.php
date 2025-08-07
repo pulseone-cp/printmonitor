@@ -197,11 +197,11 @@ class Config
      * Set the table prefix
      * 
      * @param string $prefix The table prefix
-     * @return void
+     * @return bool True if the table prefix was saved successfully, false otherwise
      */
-    public static function setTablePrefix(string $prefix): void
+    public static function setTablePrefix(string $prefix): bool
     {
         self::set('table_prefix', $prefix);
-        self::save();
+        return self::save();
     }
 }
