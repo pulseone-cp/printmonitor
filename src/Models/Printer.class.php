@@ -304,6 +304,37 @@ class Printer
     }
     
     /**
+     * Get current toner levels for active printers (latest 'toner_current' value)
+     *
+     * @return array Associative array [printerId => tonerLevel]
+     */
+    public static function getCurrentTonerLevels(): array
+    {
+        global $d;
+        
+        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
+        $rows = $d->getPDO(
+            "SELECT p.printerId, ps.calculatedValue as tonerLevel
+             FROM {$prefix}printer p
+             JOIN {$prefix}printer_stat ps ON p.printerId = ps.printerId
+             JOIN {$prefix}oid o ON ps.oidId = o.oidId
+             WHERE o.type = 'toner_current'
+             AND p.active = 1
+             AND ps.timestamp = (
+                 SELECT MAX(timestamp) FROM {$prefix}printer_stat
+                 WHERE printerId = p.printerId AND oidId = o.oidId
+             )"
+        );
+        
+        $map = [];
+        foreach ($rows as $row) {
+            $map[(int)$row['printerId']] = (float)$row['tonerLevel'];
+        }
+        
+        return $map;
+    }
+    
+    /**
      * Get today's total pages printed
      *
      * @return int Total pages printed today
@@ -321,6 +352,17 @@ class Printer
              WHERE DATE(ps.timestamp) = ? AND o.type = 'page_count'",
             [$today]
         );
+
+		// $result = $d->fetchOnePDO(
+        //     "SELECT p.printerId, p.name, MAX(ps.calculatedValue) as PagesToday
+		// 		FROM pm1_printer as p
+		// 		LEFT JOIN pm1_printer_stat as ps ON p.printerId = ps.printerId
+		// 		LEFT JOIN pm1_oid as o ON ps.oidId = o.oidId
+		// 		WHERE o.type = 'page_count'
+		// 		AND DATE(ps.timestamp) = ?
+		// 		GROUP BY p.printerId;",
+        //     [$today]
+        // );
         
         return (int)($result['total'] ?? 0);
     }

@@ -34,6 +34,7 @@
                         <tr>
                             <th>Name</th>
                             <th>Hostname/IP</th>
+                            <th>Toner</th>
                             <th>Last Updated</th>
                             <th>Status</th>
                             <th>Actions</th>
@@ -45,6 +46,21 @@
                                 <tr>
                                     <td>{$printer->getName()}</td>
                                     <td>{$printer->getHostname()}</td>
+                                    <td>
+                                        {assign var=pid value=$printer->getPrinterId()}
+                                        {assign var=level value=$tonerLevels[$pid]|default:''}
+                                        {if $level ne ''}
+                                            {if $level < 20}
+                                                <span class="badge bg-danger">{$level|round}%</span>
+                                            {elseif $level < 50}
+                                                <span class="badge bg-warning text-dark">{$level|round}%</span>
+                                            {else}
+                                                <span class="badge bg-success">{$level|round}%</span>
+                                            {/if}
+                                        {else}
+                                            <span class="text-muted">Unknown</span>
+                                        {/if}
+                                    </td>
                                     <td>
                                         {if $printer->getLastUpdated()}
                                             {$printer->getLastUpdated()|date_format:"%Y-%m-%d %H:%M:%S"}
@@ -79,7 +95,7 @@
                             {/foreach}
                         {else}
                             <tr>
-                                <td colspan="5" class="text-center py-4">
+                                <td colspan="6" class="text-center py-4">
                                     <div class="text-muted">
                                         <i class="bi bi-printer fs-1 d-block mb-2"></i>
                                         No printers found. Add your first printer using the button above.
