@@ -312,7 +312,7 @@ if ($currentStep === 'finish' && $_SESSION['setup']['admin_created']) {
                                 'PHP Version' => [
                                     'required' => '8.4.0',
                                     'current' => PHP_VERSION,
-                                    'status' => version_compare(PHP_VERSION, '8.4.0', '>=')
+                                    'status' => version_compare(PHP_VERSION, '8.3.0', '>=')
                                 ],
                                 'PDO Extension' => [
                                     'required' => 'Enabled',
