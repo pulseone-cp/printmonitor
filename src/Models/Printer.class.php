@@ -335,36 +335,129 @@ class Printer
     }
     
     /**
-     * Get today's total pages printed
+     * Get maximum page counter for this printer on a given date (aggregated over multiple fetches).
      *
-     * @return int Total pages printed today
+     * @param string $date Date in 'Y-m-d' format
+     * @return int|null Max page counter value for that date or null if none
+     */
+    public function getMaxPageCountForDate(string $date): ?int
+    {
+        global $d;
+
+        if ($this->printerId === null) {
+            return null;
+        }
+
+        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
+        $row = $d->fetchOnePDO(
+            "SELECT MAX(ps.calculatedValue) AS maxValue
+             FROM {$prefix}printer_stat ps
+             JOIN {$prefix}oid o ON ps.oidId = o.oidId
+             WHERE ps.printerId = ?
+               AND o.type = 'page_count'
+               AND DATE(ps.timestamp) = ?",
+            [$this->printerId, $date]
+        );
+
+        if (!$row || $row['maxValue'] === null) {
+            return null;
+        }
+
+        return (int)$row['maxValue'];
+    }
+
+    /**
+     * Get maximum page counter for the closest day before today for this printer.
+     * If there are multiple records per day, the day's maximum is used; the most recent day before today is chosen.
+     *
+     * @return int|null Max page counter value for the closest previous day, or null if none
+     */
+    public function getMaxPageCountBeforeToday(): ?int
+    {
+        global $d;
+
+        if ($this->printerId === null) {
+            return null;
+        }
+
+        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
+        $today = date('Y-m-d');
+
+        $row = $d->fetchOnePDO(
+            "SELECT d, maxValue FROM (
+                SELECT DATE(ps.timestamp) AS d, MAX(ps.calculatedValue) AS maxValue
+                FROM {$prefix}printer_stat ps
+                JOIN {$prefix}oid o ON ps.oidId = o.oidId
+                WHERE ps.printerId = ?
+                  AND o.type = 'page_count'
+                  AND DATE(ps.timestamp) < ?
+                GROUP BY DATE(ps.timestamp)
+                ORDER BY d DESC
+                LIMIT 1
+            ) t",
+            [$this->printerId, $today]
+        );
+
+        if (!$row || $row['maxValue'] === null) {
+            return null;
+        }
+
+        return (int)$row['maxValue'];
+    }
+
+    /**
+     * Calculate today's printed pages for this printer.
+     *
+     * Steps:
+     * - Get today's maximum page counter value
+     * - Get maximum page counter of the closest previous day
+     * - Return the positive difference (clamped at 0)
+     *
+     * @return int Today's printed pages for this printer
+     */
+    public function getTodaysPrintedPages(): int
+    {
+        $today = date('Y-m-d');
+        $todayMax = $this->getMaxPageCountForDate($today);
+        if ($todayMax === null) {
+            return 0;
+        }
+
+        $prevMax = $this->getMaxPageCountBeforeToday();
+        if ($prevMax === null) {
+            // No prior day data to compare => cannot know today's-only pages; treat as 0
+            return 0;
+        }
+
+        $diff = $todayMax - $prevMax;
+        return $diff > 0 ? $diff : 0;
+    }
+
+    /**
+     * Sum today's printed pages across all active printers.
+     *
+     * @return int Total pages printed today across printers
+     */
+    public static function getTotalTodaysPrintedPages(): int
+    {
+        $total = 0;
+        $printers = self::getAll(true);
+        foreach ($printers as $printer) {
+            if ($printer instanceof self) {
+                $total += $printer->getTodaysPrintedPages();
+            }
+        }
+        return $total;
+    }
+
+    /**
+     * Backwards-compatible alias for total pages printed today.
+     *
+     * @return int
      */
     public static function getTodayPages(): int
     {
-        global $d;
-        
-        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
-        $today = date('Y-m-d');
-        
-        $result = $d->fetchOnePDO(
-            "SELECT SUM(calculatedValue) as total FROM {$prefix}printer_stat ps
-             JOIN {$prefix}oid o ON ps.oidId = o.oidId
-             WHERE DATE(ps.timestamp) = ? AND o.type = 'page_count'",
-            [$today]
-        );
-
-		// $result = $d->fetchOnePDO(
-        //     "SELECT p.printerId, p.name, MAX(ps.calculatedValue) as PagesToday
-		// 		FROM pm1_printer as p
-		// 		LEFT JOIN pm1_printer_stat as ps ON p.printerId = ps.printerId
-		// 		LEFT JOIN pm1_oid as o ON ps.oidId = o.oidId
-		// 		WHERE o.type = 'page_count'
-		// 		AND DATE(ps.timestamp) = ?
-		// 		GROUP BY p.printerId;",
-        //     [$today]
-        // );
-        
-        return (int)($result['total'] ?? 0);
+        return self::getTotalTodaysPrintedPages();
     }
     
     /**
