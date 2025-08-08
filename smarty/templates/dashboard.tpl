@@ -80,7 +80,7 @@
                                     </div>
                                 </td>
                                 <td>
-                                    <a href="{getRelativeUrl("index.php?page=printer_detail&id={$printer.printerId}")}" 
+                                    <a href="{getRelativeUrl("index.php?page=printers&action=detail&id={$printer.printerId}")}"
                                        class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-eye"></i> View
                                     </a>
