@@ -182,7 +182,8 @@ class Printer
     }
     
     /**
-     * Delete printer from database
+     * Delete printer from database with proper cascading delete
+     * Handles foreign key constraints by deleting related records first
      *
      * @return bool True if delete was successful, false otherwise
      */
@@ -195,12 +196,44 @@ class Printer
         global $d;
         
         $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
-        $d->queryPDO(
-            "DELETE FROM {$prefix}printer WHERE printerId = ?",
-            [$this->printerId]
-        );
         
-        return $d->getLink()->affected_rows > 0;
+        try {
+            // Begin transaction to ensure data integrity
+            $d->getLink()->begin_transaction();
+            
+            // 1. Delete from printer_template table (foreign key constraint)
+            $d->queryPDO(
+                "DELETE FROM {$prefix}printer_template WHERE printerId = ?",
+                [$this->printerId]
+            );
+            
+            // 2. Delete from printer_stat table (foreign key constraint)
+            $d->queryPDO(
+                "DELETE FROM {$prefix}printer_stat WHERE printerId = ?",
+                [$this->printerId]
+            );
+            
+            // 3. Finally delete the printer record
+            $d->queryPDO(
+                "DELETE FROM {$prefix}printer WHERE printerId = ?",
+                [$this->printerId]
+            );
+            
+            // Commit the transaction - if we got this far without exceptions, the delete succeeded
+            $d->getLink()->commit();
+            
+            // Return true since the transaction completed successfully
+            return true;
+            
+        } catch (\Exception $e) {
+            // Rollback transaction on any error
+            $d->getLink()->rollback();
+            
+            // Log the error for debugging (optional)
+            error_log("Printer deletion failed: " . $e->getMessage());
+            
+            return false;
+        }
     }
     
     /**
@@ -335,12 +368,14 @@ class Printer
     }
     
     /**
-     * Get maximum page counter for this printer on a given date (aggregated over multiple fetches).
-     *
-     * @param string $date Date in 'Y-m-d' format
-     * @return int|null Max page counter value for that date or null if none
+     * Universal method to get maximum page counter for this printer based on date criteria.
+     * 
+     * @param \DateTime $date The reference date
+     * @param string $operator Comparison operator: '=', '<', '<=', '>', '>='
+     * @param bool $getClosestDate If true, gets the closest date matching criteria (for < or > operators)
+     * @return int|null Max page counter value or null if none found
      */
-    public function getMaxPageCountForDate(string $date): ?int
+    public function getMaxPageCountForDate(\DateTime $date, string $operator = '=', bool $getClosestDate = false): ?int
     {
         global $d;
 
@@ -349,60 +384,84 @@ class Printer
         }
 
         $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
-        $row = $d->fetchOnePDO(
-            "SELECT MAX(ps.calculatedValue) AS maxValue
-             FROM {$prefix}printer_stat ps
-             JOIN {$prefix}oid o ON ps.oidId = o.oidId
-             WHERE ps.printerId = ?
-               AND o.type = 'page_count'
-               AND DATE(ps.timestamp) = ?",
-            [$this->printerId, $date]
-        );
+        $dateStr = $date->format('Y-m-d');
+        
+        // For simple equality check
+        if ($operator === '=' && !$getClosestDate) {
+            $query = "SELECT MAX(ps.calculatedValue) AS max_value
+                     FROM {$prefix}printer_stat ps
+                     JOIN {$prefix}oid o ON ps.oidId = o.oidId
+                     WHERE ps.printerId = ?
+                       AND o.type = 'page_count'
+                       AND DATE(ps.timestamp) = ?";
+            $params = [$this->printerId, $dateStr];
+        } 
+        // For getting closest date with comparison operators
+        elseif ($getClosestDate && in_array($operator, ['<', '<=', '>', '>='])) {
+            $orderBy = in_array($operator, ['<', '<=']) ? 'DESC' : 'ASC';
+            $query = "SELECT d, max_value FROM (
+                        SELECT DATE(ps.timestamp) AS d, MAX(ps.calculatedValue) AS max_value
+                        FROM {$prefix}printer_stat ps
+                        JOIN {$prefix}oid o ON ps.oidId = o.oidId
+                        WHERE ps.printerId = ?
+                          AND o.type = 'page_count'
+                          AND DATE(ps.timestamp) {$operator} ?
+                        GROUP BY DATE(ps.timestamp)
+                        ORDER BY d {$orderBy}
+                        LIMIT 1
+                      ) t";
+            $params = [$this->printerId, $dateStr];
+        }
+        // For simple comparison without getting closest
+        elseif (in_array($operator, ['<', '<=', '>', '>='])) {
+            $query = "SELECT MAX(ps.calculatedValue) AS max_value
+                     FROM {$prefix}printer_stat ps
+                     JOIN {$prefix}oid o ON ps.oidId = o.oidId
+                     WHERE ps.printerId = ?
+                       AND o.type = 'page_count'
+                       AND DATE(ps.timestamp) {$operator} ?";
+            $params = [$this->printerId, $dateStr];
+        } 
+        else {
+            return null; // Invalid operator
+        }
 
-        if (!$row || $row['maxValue'] === null) {
+        $row = $d->fetchOnePDO($query, $params);
+
+        if (!$row || $row['max_value'] === null) {
             return null;
         }
 
-        return (int)$row['maxValue'];
+        return (int)$row['max_value'];
+    }
+
+    /**
+     * Get maximum page counter for this printer on a given date (aggregated over multiple fetches).
+     * This method now uses the universal getMaxPageCountForDate method.
+     *
+     * @param string $date Date in 'Y-m-d' format
+     * @return int|null Max page counter value for that date or null if none
+     */
+    public function getMaxPageCountForDateString(string $date): ?int
+    {
+        try {
+            $dateTime = new \DateTime($date);
+            return $this->getMaxPageCountForDate($dateTime);
+        } catch (\Exception $e) {
+            return null;
+        }
     }
 
     /**
      * Get maximum page counter for the closest day before today for this printer.
-     * If there are multiple records per day, the day's maximum is used; the most recent day before today is chosen.
+     * This method now uses the universal getMaxPageCountForDate method.
      *
      * @return int|null Max page counter value for the closest previous day, or null if none
      */
     public function getMaxPageCountBeforeToday(): ?int
     {
-        global $d;
-
-        if ($this->printerId === null) {
-            return null;
-        }
-
-        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
-        $today = date('Y-m-d');
-
-        $row = $d->fetchOnePDO(
-            "SELECT d, maxValue FROM (
-                SELECT DATE(ps.timestamp) AS d, MAX(ps.calculatedValue) AS maxValue
-                FROM {$prefix}printer_stat ps
-                JOIN {$prefix}oid o ON ps.oidId = o.oidId
-                WHERE ps.printerId = ?
-                  AND o.type = 'page_count'
-                  AND DATE(ps.timestamp) < ?
-                GROUP BY DATE(ps.timestamp)
-                ORDER BY d DESC
-                LIMIT 1
-            ) t",
-            [$this->printerId, $today]
-        );
-
-        if (!$row || $row['maxValue'] === null) {
-            return null;
-        }
-
-        return (int)$row['maxValue'];
+        $today = new \DateTime('today');
+        return $this->getMaxPageCountForDate($today, '<', true);
     }
 
     /**
@@ -417,7 +476,7 @@ class Printer
      */
     public function getTodaysPrintedPages(): int
     {
-        $today = date('Y-m-d');
+        $today = new \DateTime('today');
         $todayMax = $this->getMaxPageCountForDate($today);
         if ($todayMax === null) {
             return 0;
