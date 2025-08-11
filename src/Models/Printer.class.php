@@ -453,7 +453,7 @@ class Printer
     }
 
     /**
-     * Get maximum page counter for the closest day before today for this printer.
+     * Get the maximum page counter for the closest day before today for this printer.
      * This method now uses the universal getMaxPageCountForDate method.
      *
      * @return int|null Max page counter value for the closest previous day, or null if none
@@ -626,7 +626,7 @@ class Printer
                 $failed++;
                 continue;
             }
-            
+
             $name = trim($parts[0]);
             $hostname = trim($parts[1]);
             $description = isset($parts[2]) ? trim($parts[2]) : null;

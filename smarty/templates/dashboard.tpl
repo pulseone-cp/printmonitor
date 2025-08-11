@@ -123,7 +123,7 @@
                 </div>
                 <div class="d-flex justify-content-between mb-3">
                     <span>PHP Version:</span>
-                    <span>{$smarty.server.PHP_VERSION}</span>
+                    <span>{phpversion()}</span>
                 </div>
                 <div class="d-flex justify-content-between">
                     <span>Server Time:</span>
@@ -135,28 +135,21 @@
 </div>
 
 <script>
-    // Sample data for the chart - in a real application, this would come from the server
     document.addEventListener('DOMContentLoaded', function() {
         const ctx = document.getElementById('pagesChart').getContext('2d');
-        
-        // Sample data - last 7 days
-        const labels = [];
-        const data = [];
-        
-        // Generate last 7 days
-        for (let i = 6; i >= 0; i--) {
-            const date = new Date();
-            date.setDate(date.getDate() - i);
-            labels.push(date.toLocaleDateString());
-            
-            // Random data between 500 and 5000
-            data.push(Math.floor(Math.random() * 4500) + 500);
-        }
-        
+
+        // Data provided by the server (DashboardController)
+        const labels = {$recentActivityLabelsJson|default:'[]' nofilter};
+        const data = {$recentActivityDataJson|default:'[]' nofilter};
+
         new Chart(ctx, {
             type: 'bar',
             data: {
-                labels: labels,
+                labels: labels.map(function(d) {
+                    // Expecting YYYY-MM-DD; convert to locale date if possible
+                    var t = new Date(d + 'T00:00:00');
+                    return isNaN(t) ? d : t.toLocaleDateString();
+                }),
                 datasets: [{
                     label: 'Pages Printed',
                     data: data,
