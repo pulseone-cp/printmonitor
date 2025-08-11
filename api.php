@@ -1,8 +1,6 @@
 <?php
 require_once __DIR__ . "/src/bootstrap.php";
 
-// Config is now loaded in bootstrap.php
-
 // Get endpoint
 $endpoint = $_GET['endpoint'] ?? '';
 
