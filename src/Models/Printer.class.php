@@ -16,6 +16,12 @@ class Printer
     private bool $active = true;
     
     /**
+     * Per-request cache for toner levels by printerId
+     * @var array<int,float>
+     */
+    private static array $tonerLevelCache = [];
+    
+    /**
      * Constructor
      *
      * @param string $name Printer name
@@ -361,10 +367,114 @@ class Printer
         
         $map = [];
         foreach ($rows as $row) {
-            $map[(int)$row['printerId']] = (float)$row['tonerLevel'];
+            $pid = (int)$row['printerId'];
+            $level = $row['tonerLevel'] !== null ? (float)$row['tonerLevel'] : null;
+            if ($level !== null) {
+                self::$tonerLevelCache[$pid] = $level;
+                $map[$pid] = $level;
+            }
         }
         
         return $map;
+    }
+    
+    /**
+     * Get latest toner level percentage for this printer from cached value or DB
+     *
+     * @return float|null Toner level percentage (0-100) or null if unknown
+     */
+    public function getTonerLevel(): ?float
+    {
+        if ($this->printerId === null) {
+            return null;
+        }
+        $pid = $this->printerId;
+        if (isset(self::$tonerLevelCache[$pid])) {
+            return self::$tonerLevelCache[$pid];
+        }
+        global $d;
+        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
+        $row = $d->fetchOnePDO(
+            "SELECT ps.calculatedValue as tonerLevel
+             FROM {$prefix}printer_stat ps
+             JOIN {$prefix}oid o ON ps.oidId = o.oidId
+             WHERE ps.printerId = ? AND o.type = 'toner_current'
+             ORDER BY ps.timestamp DESC
+             LIMIT 1",
+            [$pid]
+        );
+        if (!$row || $row['tonerLevel'] === null) {
+            return null;
+        }
+        $level = (float)$row['tonerLevel'];
+        self::$tonerLevelCache[$pid] = $level;
+        return $level;
+    }
+    
+    /**
+     * Find a printer by hostname
+     */
+    public static function getByHostname(string $hostname): ?Printer
+    {
+        global $d;
+        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
+        $printerData = $d->fetchOnePDO(
+            "SELECT * FROM {$prefix}printer WHERE hostname = ? LIMIT 1",
+            [$hostname]
+        );
+        if (!$printerData) {
+            return null;
+        }
+        return self::fromArray($printerData);
+    }
+    
+    /**
+     * Get latest raw value for a given OID type for this printer.
+     *
+     * @param string $type One of 'page_count', 'toner_max', 'toner_current'
+     * @return int|null Latest raw value or null if not found
+     */
+    public function getLatestRawValueByType(string $type): ?int
+    {
+        if ($this->printerId === null) {
+            return null;
+        }
+        global $d;
+        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
+        $row = $d->fetchOnePDO(
+            "SELECT ps.rawValue as rawValue
+             FROM {$prefix}printer_stat ps
+             JOIN {$prefix}oid o ON ps.oidId = o.oidId
+             WHERE ps.printerId = ? AND o.type = ?
+             ORDER BY ps.timestamp DESC
+             LIMIT 1",
+            [$this->printerId, $type]
+        );
+        if (!$row || $row['rawValue'] === null) {
+            return null;
+        }
+        return (int)$row['rawValue'];
+    }
+    
+    /**
+     * Calculate toner percentage (0..100) from a raw current toner reading
+     * using the latest available raw toner_max value for this printer.
+     * Returns null if calculation isn't possible.
+     */
+    public function calculateTonerPercentageFromRaw(int $currentRaw): ?float
+    {
+        if ($this->printerId === null) {
+            return null;
+        }
+        $maxRaw = $this->getLatestRawValueByType('toner_max');
+        if ($maxRaw === null || $maxRaw <= 0) {
+            return null;
+        }
+        $percent = ($currentRaw * 100.0) / $maxRaw;
+        // Clamp to [0, 100] to avoid bogus values
+        if ($percent < 0) { $percent = 0.0; }
+        if ($percent > 100) { $percent = 100.0; }
+        return $percent;
     }
     
     /**
@@ -552,35 +662,46 @@ class Printer
      */
     public static function getDailyPageCounts(int $printerId, int $days = 30): array
     {
-        global $d;
-        
-        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
-        $pageHistory = $d->getPDO(
-            "SELECT DATE(ps.timestamp) as date, MAX(ps.rawValue) as pageCount
-             FROM {$prefix}printer_stat ps
-             JOIN {$prefix}oid o ON ps.oidId = o.oidId
-             WHERE ps.printerId = ? AND o.type = 'page_count'
-             AND ps.timestamp >= DATE_SUB(NOW(), INTERVAL ? DAY)
-             GROUP BY DATE(ps.timestamp)
-             ORDER BY date",
-            [$printerId, $days]
-        );
-        
-        // Calculate daily page counts
-        $dailyPages = [];
-        $previousCount = null;
-        
-        foreach ($pageHistory as $record) {
-            if ($previousCount !== null) {
-                $dailyPages[] = [
-                    'date' => $record['date'],
-                    'count' => max(0, $record['pageCount'] - $previousCount)
+        // Build a continuous last-N-days series with zeroes for missing data.
+        // Uses getMaxPageCountForDate to compute diffs per day.
+        $printer = self::getById($printerId);
+        if (!$printer) {
+            // Return zero-filled series if printer not found
+            $out = [];
+            for ($i = $days - 1; $i >= 0; $i--) {
+                $day = new \DateTime('today');
+                if ($i > 0) { $day->modify("-{$i} day"); }
+                $out[] = [
+                    'date' => $day->format('Y-m-d'),
+                    'count' => 0
                 ];
             }
-            $previousCount = $record['pageCount'];
+            return $out;
         }
-        
-        return $dailyPages;
+
+        $results = [];
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $day = new \DateTime('today');
+            if ($i > 0) { $day->modify("-{$i} day"); }
+            $prevDay = (clone $day)->modify('-1 day');
+
+            // Use closest max values up to and including the given days
+            $curMax = $printer->getMaxPageCountForDate($day, '<=', true);
+            $prevMax = $printer->getMaxPageCountForDate($prevDay, '<=', true);
+
+            $diff = 0;
+            if ($curMax !== null && $prevMax !== null) {
+                $d = $curMax - $prevMax;
+                if ($d > 0) { $diff = $d; }
+            }
+
+            $results[] = [
+                'date' => $day->format('Y-m-d'),
+                'count' => $diff
+            ];
+        }
+
+        return $results;
     }
     
     /**

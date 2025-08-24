@@ -47,9 +47,8 @@
                                     <td>{$printer->getName()}</td>
                                     <td>{$printer->getHostname()}</td>
                                     <td>
-                                        {assign var=pid value=$printer->getPrinterId()}
-                                        {assign var=level value=$tonerLevels[$pid]|default:''}
-                                        {if $level ne ''}
+                                        {assign var=level value=$printer->getTonerLevel()}
+                                        {if $level == 0 || $level > 0}
                                             {if $level < 20}
                                                 <span class="badge bg-danger">{$level|round}%</span>
                                             {elseif $level < 50}

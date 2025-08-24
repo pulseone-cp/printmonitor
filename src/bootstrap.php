@@ -17,6 +17,11 @@ if (!defined('DB_PREFIX')) {
 global $DB_PREFIX;
 $DB_PREFIX = defined('DB_PREFIX') ? DB_PREFIX : '';
 
+// Default history range for charts (configurable via config/config.php)
+if (!defined('PRINTER_HISTORY_DAYS_DEFAULT')) {
+    define('PRINTER_HISTORY_DAYS_DEFAULT', 15);
+}
+
 require_once __DIR__ . "/Database/_import.php";
 require_once __DIR__ . "/Auth/_import.php";
 require_once __DIR__ . "/Models/_import.php";

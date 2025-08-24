@@ -32,6 +32,9 @@ class APIController extends Controller
             case 'export':
                 $this->exportData();
                 break;
+            case 'toner_level':
+                $this->getTonerLevelByHostname();
+                break;
             case 'documentation':
                 $this->showDocumentation();
                 break;
@@ -164,22 +167,8 @@ class APIController extends Controller
             $calculatedValue = $rawValue;
             
             if ($oid->getType() === OID::TYPE_TONER_CURRENT) {
-                // Get max toner level
-                $maxTonerOids = OID::getByType(OID::TYPE_TONER_MAX);
-                if (!empty($maxTonerOids)) {
-                    $maxTonerOid = $maxTonerOids[0];
-                    
-                    // Get latest max toner value
-                    $maxTonerStats = Printer::getStatistics($printerId, OID::TYPE_TONER_MAX, 1);
-                    if (!empty($maxTonerStats)) {
-                        $maxTonerValue = $maxTonerStats[0]['rawValue'];
-                        
-                        // Calculate percentage
-                        if ($maxTonerValue > 0) {
-                            $calculatedValue = ($rawValue * 100) / $maxTonerValue;
-                        }
-                    }
-                }
+                $pct = $printer->calculateTonerPercentageFromRaw($rawValue);
+                $calculatedValue = $pct !== null ? $pct : null;
             }
             
             // Insert into database
@@ -247,12 +236,8 @@ class APIController extends Controller
         foreach ($printers as $printer) {
             $printerId = $printer->getPrinterId();
             
-            // Get current toner level
-            $tonerLevel = 0;
-            $tonerStats = Printer::getStatistics($printerId, OID::TYPE_TONER_CURRENT, 1);
-            if (!empty($tonerStats)) {
-                $tonerLevel = $tonerStats[0]['calculatedValue'];
-            }
+            // Get current toner level via unified method
+            $tonerLevel = $printer->getTonerLevel() ?? 0;
             
             // Get current page count
             $pageCount = 0;
@@ -340,6 +325,34 @@ class APIController extends Controller
                 'generated' => date('Y-m-d H:i:s')
             ]);
         }
+    }
+    
+    /**
+     * Get toner level by hostname
+     *
+     * @return void
+     */
+    private function getTonerLevelByHostname(): void
+    {
+        $hostname = $this->get('hostname', '');
+        if (empty($hostname)) {
+            $this->jsonError('Hostname is required');
+            return;
+        }
+        $printer = Printer::getByHostname($hostname);
+        if (!$printer) {
+            $this->jsonError('Printer not found', null, 404);
+            return;
+        }
+        $level = $printer->getTonerLevel();
+        $this->jsonSuccess('', [
+            'printer' => [
+                'id' => $printer->getPrinterId(),
+                'name' => $printer->getName(),
+                'hostname' => $printer->getHostname(),
+            ],
+            'tonerLevel' => $level,
+        ]);
     }
     
     /**

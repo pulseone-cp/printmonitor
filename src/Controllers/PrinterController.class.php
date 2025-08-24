@@ -62,15 +62,11 @@ class PrinterController extends Controller
      // Get OID templates for adding new printers
      $templates = OIDTemplate::getAll();
 
-     // Get current toner levels for active printers
-     $tonerLevels = Printer::getCurrentTonerLevels();
-
      // Render printers template
      $this->render('printers', [
          'pageTitle'   => 'Printers',
          'printers'    => $printers,
          'templates'   => $templates,
-         'tonerLevels' => $tonerLevels,
      ]);
  }
 
@@ -271,31 +267,28 @@ class PrinterController extends Controller
 			return;
 		}
 
-		// Get current toner level
-		$tonerLevel = 0;
-		$tonerStatsCurrent = Printer::getStatistics($printerId, 'toner_current', 1);
-		$tonerStatsMax = Printer::getStatistics($printerId, 'toner_max', 1);
+		// Get current toner level using unified method
+		$level = $printer->getTonerLevel();
+		$tonerLevel = $level !== null ? round($level, 2) : 0; // keep numeric for template; 0 if unknown
 
-		if (!empty($tonerStatsCurrent)) {
-			$curr = (int)$tonerStatsCurrent[0]['calculatedValue'];
-			$max = (int)$tonerStatsMax[0]['calculatedValue'];
+		// Determine history days (configurable) and allow override via GET 'days'
+		$defaultDays = defined('PRINTER_HISTORY_DAYS_DEFAULT') ? PRINTER_HISTORY_DAYS_DEFAULT : 15;
+		$requestedDays = (int)$this->get('days', $defaultDays);
+		if ($requestedDays < 1) { $requestedDays = $defaultDays; }
+		if ($requestedDays > 365) { $requestedDays = 365; }
+		$historyDays = $requestedDays;
 
-			$tonerLevel = round((float)($curr * 100 / $max), 2);
-		}
-
-		// Get daily page counts
-		$dailyPages = Printer::getDailyPageCounts($printerId);
-
-		// Get toner history
-		$tonerHistory = Printer::getStatistics($printerId, 'toner_current');
+		// Compute today's pages for info card
+		$todayPages = $printer->getTodaysPrintedPages();
 
 		// Render printer detail template
 		$this->render('printer_detail', [
-			'pageTitle'    => $printer->getName(),
-			'printer'      => $printer,
-			'tonerLevel'   => $tonerLevel,
-			'dailyPages'   => $dailyPages,
-			'tonerHistory' => $tonerHistory,
+			'pageTitle'   => $printer->getName(),
+			'printer'     => $printer,
+			'tonerLevel'  => $tonerLevel,
+			'printerId'   => $printerId,
+			'historyDays' => $historyDays,
+			'todayPages'  => $todayPages,
 		]);
 	}
 }

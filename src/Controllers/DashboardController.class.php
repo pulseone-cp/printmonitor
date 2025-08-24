@@ -59,8 +59,21 @@ class DashboardController extends Controller
             $data[] = $dayTotal;
         }
         
-        // Get printers with low toner
-        $lowTonerPrinters = Printer::getLowToner(20.0);
+        // Get printers with low toner using unified method
+        $threshold = 20.0;
+        $lowTonerPrinters = [];
+        foreach ($printers as $p) {
+            if (!$p instanceof Printer) { continue; }
+            $level = $p->getTonerLevel();
+            if ($level !== null && $level < $threshold) {
+                $lowTonerPrinters[] = [
+                    'printerId' => $p->getPrinterId(),
+                    'name' => $p->getName(),
+                    'hostname' => $p->getHostname(),
+                    'tonerLevel' => round($level, 2),
+                ];
+            }
+        }
         
         // Render dashboard template
         $this->render('dashboard', [

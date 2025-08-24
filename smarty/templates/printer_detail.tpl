@@ -97,21 +97,28 @@
                     
                     <div>
                         <h6>Pages Printed Today</h6>
-                        {if $dailyPages|@count > 0}
-                            {assign var="todayPages" value=$dailyPages[$dailyPages|@count-1].count|default:0}
-                            <div class="d-flex align-items-center">
-                                <div class="display-4 me-3">{$todayPages|number_format:0}</div>
-                                <div class="text-muted">pages</div>
-                            </div>
-                        {else}
-                            <div class="text-muted">No data available</div>
-                        {/if}
+                        <div class="d-flex align-items-center">
+                            <div class="display-4 me-3">{$todayPages|default:0|number_format:0}</div>
+                            <div class="text-muted">pages</div>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
     
+    <div class="d-flex justify-content-end align-items-center mb-3">
+        <label for="historyDaysSelect" class="me-2">History range:</label>
+        <select id="historyDaysSelect" class="form-select form-select-sm" style="width: auto; display: inline-block;">
+            <option value="7">7 days</option>
+            <option value="15">15 days</option>
+            <option value="30">30 days</option>
+            <option value="60">60 days</option>
+            <option value="90">90 days</option>
+            <option value="180">180 days</option>
+            <option value="365">365 days</option>
+        </select>
+    </div>
     <!-- Charts Row -->
     <div class="row">
         <div class="col-md-6">
@@ -171,104 +178,123 @@
 </div>
 
 <script>
-    // Initialize charts when the DOM is ready
     document.addEventListener('DOMContentLoaded', function() {
-        // Daily Page Count Chart
+        const apiBase = '{getRelativeUrl('api.php')}';
+        const printerId = {$printerId|default:0};
+        const days = {$historyDays|default:15};
+
+        // Initialize history selector
+        const daysSelect = document.getElementById('historyDaysSelect');
+        if (daysSelect) {
+            // Set current value if option exists
+            if ([].some.call(daysSelect.options, function (opt) { return parseInt(opt.value, 10) === days; })) {
+                daysSelect.value = String(days);
+            }
+            daysSelect.addEventListener('change', function () {
+                var sel = parseInt(daysSelect.value, 10) || days;
+                window.location.href = '{getRelativeUrl("index.php?page=printers&action=detail&id=")}' + printerId + '&days=' + sel;
+            });
+        }
+
+        // Helpers
+        function toLocaleDate(d) {
+            const t = new Date(d + 'T00:00:00');
+            return isNaN(t) ? d : t.toLocaleDateString();
+        }
+        function toLocaleDateTime(dt) {
+            const t = new Date(dt.replace(' ', 'T'));
+            return isNaN(t) ? dt : t.toLocaleString();
+        }
+
+        // PAGE COUNT (daily pages)
         const pageCountCtx = document.getElementById('pageCountChart').getContext('2d');
-        const pageCountData = {
-            labels: [
-                {foreach from=$dailyPages item=day name=days}
-                    "{$day.date|date_format:"%Y-%m-%d"}"{if !$smarty.foreach.days.last},{/if}
-                {/foreach}
-            ],
-            datasets: [{
-                label: 'Pages Printed',
-                data: [
-                    {foreach from=$dailyPages item=day name=days}
-                        {$day.count}{if !$smarty.foreach.days.last},{/if}
-                    {/foreach}
-                ],
-                backgroundColor: 'rgba(54, 162, 235, 0.5)',
-                borderColor: 'rgba(54, 162, 235, 1)',
-                borderWidth: 1
-            }]
-        };
-        
-        new Chart(pageCountCtx, {
-            type: 'bar',
-            data: pageCountData,
-            options: {
-                responsive: true,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        title: {
-                            display: true,
-                            text: 'Pages'
-                        }
+        fetch(apiBase + '?endpoint=export&type=stats&printer_id=' + printerId + '&days=' + days + '&stat_type=page_count')
+            .then(r => r.json())
+            .then(resp => {
+                if (!resp || resp.status !== 'success') throw new Error(resp && resp.message ? resp.message : 'Failed to load');
+                const stats = resp.data && resp.data.stats ? resp.data.stats : [];
+                const labels = stats.map(x => toLocaleDate(x.date));
+                const data = stats.map(x => parseInt(x.count || 0, 10));
+                new Chart(pageCountCtx, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'Pages Printed',
+                            data,
+                            backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                            borderColor: 'rgba(54, 162, 235, 1)',
+                            borderWidth: 1
+                        }]
                     },
-                    x: {
-                        title: {
-                            display: true,
-                            text: 'Date'
+                    options: {
+                        responsive: true,
+                        scales: {
+                            y: { beginAtZero: true, title: { display: true, text: 'Pages' } },
+                            x: { title: { display: true, text: 'Date' } }
                         }
                     }
-                }
-            }
-        });
-        
-        // Toner Level History Chart
+                });
+            })
+            .catch(err => {
+                console.error('Daily pages fetch error:', err);
+            });
+
+        // TONER LEVEL HISTORY
         const tonerLevelCtx = document.getElementById('tonerLevelChart').getContext('2d');
-        const tonerLevelData = {
-            labels: [
-                {foreach from=$tonerHistory item=record name=toner}
-                    "{$record.timestamp|date_format:"%Y-%m-%d %H:%M"}"{if !$smarty.foreach.toner.last},{/if}
-                {/foreach}
-            ],
-            datasets: [{
-                label: 'Toner Level (%)',
-                data: [
-                    {foreach from=$tonerHistory item=record name=toner}
-                        {$record.calculatedValue}{if !$smarty.foreach.toner.last},{/if}
-                    {/foreach}
-                ],
-                backgroundColor: 'rgba(75, 192, 192, 0.5)',
-                borderColor: 'rgba(75, 192, 192, 1)',
-                borderWidth: 1,
-                fill: false,
-                tension: 0.1
-            }]
-        };
-        
-        new Chart(tonerLevelCtx, {
-            type: 'line',
-            data: tonerLevelData,
-            options: {
-                responsive: true,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        max: 100,
-                        title: {
-                            display: true,
-                            text: 'Toner Level (%)'
-                        }
+        fetch(apiBase + '?endpoint=export&type=stats&printer_id=' + printerId + '&days=' + days + '&stat_type=toner_current')
+            .then(r => r.json())
+            .then(resp => {
+                if (!resp || resp.status !== 'success') throw new Error(resp && resp.message ? resp.message : 'Failed to load');
+                const stats = resp.data && resp.data.stats ? resp.data.stats : [];
+                let labels;
+                let data;
+                if (stats.length === 0) {
+                    // Build last-N-days labels with null data to show an empty grid
+                    labels = [];
+                    data = [];
+                    for (let i = days - 1; i >= 0; i--) {
+                        const d = new Date();
+                        d.setHours(0, 0, 0, 0);
+                        d.setDate(d.getDate() - i);
+                        labels.push(d.toLocaleDateString());
+                        data.push(null);
+                    }
+                } else {
+                    labels = stats.map(function (x) { return toLocaleDateTime(x.timestamp); });
+                    data = stats.map(function (x) { return parseFloat(x.calculatedValue || 0); });
+                }
+                new Chart(tonerLevelCtx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Toner Level (%)',
+                            data: data,
+                            backgroundColor: 'rgba(75, 192, 192, 0.5)',
+                            borderColor: 'rgba(75, 192, 192, 1)',
+                            borderWidth: 1,
+                            fill: false,
+                            tension: 0.1
+                        }]
                     },
-                    x: {
-                        title: {
-                            display: true,
-                            text: 'Date/Time'
+                    options: {
+                        responsive: true,
+                        scales: {
+                            y: { beginAtZero: true, max: 100, title: { display: true, text: 'Toner Level (%)' } },
+                            x: { title: { display: true, text: 'Date/Time' } }
                         }
                     }
-                }
-            }
-        });
+                });
+            })
+            .catch(err => {
+                console.error('Toner history fetch error:', err);
+            });
     });
-    
+
     function confirmDelete(printerId, printerName) {
         document.getElementById('printerNameToDelete').textContent = printerName;
         document.getElementById('confirmDeleteButton').href = '{getRelativeUrl("index.php?page=printers&action=delete&id=")}' + printerId;
-        
         var deleteModal = new bootstrap.Modal(document.getElementById('deleteConfirmModal'));
         deleteModal.show();
     }
