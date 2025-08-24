@@ -587,19 +587,7 @@ class Printer
     public function getTodaysPrintedPages(): int
     {
         $today = new \DateTime('today');
-        $todayMax = $this->getMaxPageCountForDate($today);
-        if ($todayMax === null) {
-            return 0;
-        }
-
-        $prevMax = $this->getMaxPageCountBeforeToday();
-        if ($prevMax === null) {
-            // No prior day data to compare => cannot know today's-only pages; treat as 0
-            return 0;
-        }
-
-        $diff = $todayMax - $prevMax;
-        return $diff > 0 ? $diff : 0;
+        return $this->getPagesPrintedForDate($today);
     }
 
     /**
@@ -627,6 +615,72 @@ class Printer
     public static function getTodayPages(): int
     {
         return self::getTotalTodaysPrintedPages();
+    }
+
+    /**
+     * Get toner level percentage for this printer at or before a given date-time.
+     * If a calculated percentage is not available for that timestamp, attempts to
+     * compute it from the raw current toner value using the latest available toner_max.
+     *
+     * @param \DateTimeInterface $date Reference date/time
+     * @return float|null Toner level percentage (0-100) or null if unknown
+     */
+    public function getTonerLevelForDate(\DateTimeInterface $date): ?float
+    {
+        if ($this->printerId === null) {
+            return null;
+        }
+        global $d;
+        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
+        $ts = (new \DateTimeImmutable($date->format('Y-m-d H:i:s')))->format('Y-m-d H:i:s');
+        $row = $d->fetchOnePDO(
+            "SELECT ps.calculatedValue AS tonerLevel, ps.rawValue AS rawValue
+             FROM {$prefix}printer_stat ps
+             JOIN {$prefix}oid o ON ps.oidId = o.oidId
+             WHERE ps.printerId = ? AND o.type = 'toner_current' AND ps.timestamp <= ?
+             ORDER BY ps.timestamp DESC
+             LIMIT 1",
+            [$this->printerId, $ts]
+        );
+        if (!$row) {
+            return null;
+        }
+        if ($row['tonerLevel'] !== null) {
+            $level = (float)$row['tonerLevel'];
+            if ($level < 0) { $level = 0.0; }
+            if ($level > 100) { $level = 100.0; }
+            return $level;
+        }
+        if ($row['rawValue'] !== null) {
+            $pct = $this->calculateTonerPercentageFromRaw((int)$row['rawValue']);
+            return $pct !== null ? ($pct < 0 ? 0.0 : ($pct > 100 ? 100.0 : $pct)) : null;
+        }
+        return null;
+    }
+
+    /**
+     * Get pages printed for a specific calendar date for this printer.
+     * It uses the difference between the max page counter up to and including
+     * that date and the preceding date. Returns 0 when data is insufficient
+     * or when the counter did not increase.
+     *
+     * @param \DateTimeInterface $date Date to evaluate (time part ignored)
+     * @return int Pages printed for the given date
+     */
+    public function getPagesPrintedForDate(\DateTimeInterface $date): int
+    {
+        // Normalize to date-only
+        $day = new \DateTime($date->format('Y-m-d'));
+        $prevDay = (clone $day)->modify('-1 day');
+
+        $curMax = $this->getMaxPageCountForDate($day, '<=', true);
+        $prevMax = $this->getMaxPageCountForDate($prevDay, '<=', true);
+
+        if ($curMax === null || $prevMax === null) {
+            return 0;
+        }
+        $diff = $curMax - $prevMax;
+        return $diff > 0 ? $diff : 0;
     }
     
     /**
@@ -683,17 +737,8 @@ class Printer
         for ($i = $days - 1; $i >= 0; $i--) {
             $day = new \DateTime('today');
             if ($i > 0) { $day->modify("-{$i} day"); }
-            $prevDay = (clone $day)->modify('-1 day');
 
-            // Use closest max values up to and including the given days
-            $curMax = $printer->getMaxPageCountForDate($day, '<=', true);
-            $prevMax = $printer->getMaxPageCountForDate($prevDay, '<=', true);
-
-            $diff = 0;
-            if ($curMax !== null && $prevMax !== null) {
-                $d = $curMax - $prevMax;
-                if ($d > 0) { $diff = $d; }
-            }
+            $diff = $printer->getPagesPrintedForDate($day);
 
             $results[] = [
                 'date' => $day->format('Y-m-d'),
@@ -720,15 +765,10 @@ class Printer
         for ($i = $days - 1; $i >= 0; $i--) {
             $day = new \DateTime('today');
             if ($i > 0) { $day->modify("-{$i} day"); }
-            $prevDay = (clone $day)->modify('-1 day');
             $dayTotal = 0;
             foreach ($printers as $printer) {
                 if (!$printer instanceof self) { continue; }
-                $curMax = $printer->getMaxPageCountForDate($day, '<=', true);
-                $prevMax = $printer->getMaxPageCountForDate($prevDay, '<=', true);
-                if ($curMax === null || $prevMax === null) { continue; }
-                $diff = $curMax - $prevMax;
-                if ($diff > 0) { $dayTotal += $diff; }
+                $dayTotal += $printer->getPagesPrintedForDate($day);
             }
             $results[] = [
                 'date' => $day->format('Y-m-d'),

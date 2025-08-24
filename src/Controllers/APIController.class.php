@@ -289,7 +289,15 @@ class APIController extends Controller
         // Get parameters
         $printerId = (int)$this->get('printer_id');
         $days = (int)$this->get('days', 30);
+        // Clamp days to sane bounds
+        if ($days < 1) { $days = 1; }
+        if ($days > 365) { $days = 365; }
         $type = $this->get('stat_type', OID::TYPE_PAGE_COUNT);
+        // Ensure type is one of the known OID types
+        $allowedTypes = [OID::TYPE_PAGE_COUNT, OID::TYPE_TONER_CURRENT, OID::TYPE_TONER_MAX];
+        if (!in_array($type, $allowedTypes, true)) {
+            $type = OID::TYPE_PAGE_COUNT;
+        }
         
         // Validate parameters
         if ($printerId <= 0) {
