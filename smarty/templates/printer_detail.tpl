@@ -127,7 +127,10 @@
                     <h5 class="mb-0">Daily Page Count</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="pageCountChart" height="250"></canvas>
+                    <div class="chart-container">
+                        <div id="pageCountChartSpinner" class="chart-spinner"><i class="fa-solid fa-spinner fa-pulse"></i></div>
+                        <canvas id="pageCountChart" height="250"></canvas>
+                    </div>
                 </div>
             </div>
         </div>
@@ -138,7 +141,10 @@
                     <h5 class="mb-0">Toner Level History</h5>
                 </div>
                 <div class="card-body">
-                    <canvas id="tonerLevelChart" height="250"></canvas>
+                    <div class="chart-container">
+                        <div id="tonerLevelChartSpinner" class="chart-spinner"><i class="fa-solid fa-spinner fa-pulse"></i></div>
+                        <canvas id="tonerLevelChart" height="250"></canvas>
+                    </div>
                 </div>
             </div>
         </div>
@@ -208,6 +214,7 @@
 
         // PAGE COUNT (daily pages)
         const pageCountCtx = document.getElementById('pageCountChart').getContext('2d');
+        const pageCountSpinner = document.getElementById('pageCountChartSpinner');
         fetch(apiBase + '?endpoint=export&type=stats&printer_id=' + printerId + '&days=' + days + '&stat_type=page_count')
             .then(r => r.json())
             .then(resp => {
@@ -238,10 +245,14 @@
             })
             .catch(err => {
                 console.error('Daily pages fetch error:', err);
+            })
+            .finally(() => {
+                if (pageCountSpinner) pageCountSpinner.remove();
             });
 
         // TONER LEVEL HISTORY
         const tonerLevelCtx = document.getElementById('tonerLevelChart').getContext('2d');
+        const tonerSpinner = document.getElementById('tonerLevelChartSpinner');
         fetch(apiBase + '?endpoint=export&type=stats&printer_id=' + printerId + '&days=' + days + '&stat_type=toner_current')
             .then(r => r.json())
             .then(resp => {
@@ -289,6 +300,9 @@
             })
             .catch(err => {
                 console.error('Toner history fetch error:', err);
+            })
+            .finally(() => {
+                if (tonerSpinner) tonerSpinner.remove();
             });
     });
 

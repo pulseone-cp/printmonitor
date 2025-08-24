@@ -114,7 +114,10 @@
                 </div>
             </div>
             <div class="card-body">
-                <canvas id="pagesChart" height="250"></canvas>
+                <div class="chart-container">
+                    <div id="pagesChartSpinner" class="chart-spinner"><i class="fa-solid fa-spinner fa-pulse"></i></div>
+                    <canvas id="pagesChart" height="250"></canvas>
+                </div>
             </div>
         </div>
     </div>
@@ -164,6 +167,7 @@
         }
 
         const ctx = document.getElementById('pagesChart').getContext('2d');
+        const spinner = document.getElementById('pagesChartSpinner');
 
         function toLocaleDate(d) {
             var t = new Date(d + 'T00:00:00');
@@ -212,6 +216,9 @@
             })
             .catch(function (err) {
                 console.error('Recent activity fetch error:', err);
+            })
+            .finally(function () {
+                if (spinner) spinner.remove();
             });
     });
 </script>
