@@ -98,8 +98,20 @@
 <div class="row">
     <div class="col-md-6">
         <div class="card mb-4">
-            <div class="card-header">
+            <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0">Recent Activity</h5>
+                <div class="d-flex align-items-center">
+                    <label for="dashboardHistoryDaysSelect" class="me-2 mb-0">Range:</label>
+                    <select id="dashboardHistoryDaysSelect" class="form-select form-select-sm" style="width: auto; display: inline-block;">
+                        <option value="7">7 days</option>
+                        <option value="15">15 days</option>
+                        <option value="30">30 days</option>
+                        <option value="60">60 days</option>
+                        <option value="90">90 days</option>
+                        <option value="180">180 days</option>
+                        <option value="365">365 days</option>
+                    </select>
+                </div>
             </div>
             <div class="card-body">
                 <canvas id="pagesChart" height="250"></canvas>
@@ -135,47 +147,71 @@
 </div>
 
 <script>
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', function () {
+        const apiBase = '{getRelativeUrl('api.php')}';
+        const days = {$historyDays|default:15};
+
+        // Initialize range selector
+        const sel = document.getElementById('dashboardHistoryDaysSelect');
+        if (sel) {
+            if ([].some.call(sel.options, function (opt) { return parseInt(opt.value, 10) === days; })) {
+                sel.value = String(days);
+            }
+            sel.addEventListener('change', function () {
+                var chosen = parseInt(sel.value, 10) || days;
+                window.location.href = '{getRelativeUrl("index.php")}' + '?days=' + chosen;
+            });
+        }
+
         const ctx = document.getElementById('pagesChart').getContext('2d');
 
-        // Data provided by the server (DashboardController)
-        const labels = {$recentActivityLabelsJson|default:'[]' nofilter};
-        const data = {$recentActivityDataJson|default:'[]' nofilter};
+        function toLocaleDate(d) {
+            var t = new Date(d + 'T00:00:00');
+            return isNaN(t) ? d : t.toLocaleDateString();
+        }
 
-        new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: labels.map(function(d) {
-                    // Expecting YYYY-MM-DD; convert to locale date if possible
-                    var t = new Date(d + 'T00:00:00');
-                    return isNaN(t) ? d : t.toLocaleDateString();
-                }),
-                datasets: [{
-                    label: 'Pages Printed',
-                    data: data,
-                    backgroundColor: 'rgba(54, 162, 235, 0.5)',
-                    borderColor: 'rgba(54, 162, 235, 1)',
-                    borderWidth: 1
-                }]
-            },
-            options: {
-                responsive: true,
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        title: {
-                            display: true,
-                            text: 'Pages'
-                        }
+        fetch(apiBase + '?endpoint=export&type=recent_activity&days=' + days)
+            .then(function (r) { return r.json(); })
+            .then(function (resp) {
+                if (!resp || resp.status !== 'success') { throw new Error(resp && resp.message ? resp.message : 'Failed to load'); }
+                var stats = resp.data && resp.data.stats ? resp.data.stats : [];
+                var labels = [];
+                var data = [];
+                if (stats.length === 0) {
+                    for (var i = days - 1; i >= 0; i--) {
+                        var d = new Date();
+                        d.setHours(0, 0, 0, 0);
+                        d.setDate(d.getDate() - i);
+                        labels.push(d.toLocaleDateString());
+                        data.push(0);
+                    }
+                } else {
+                    labels = stats.map(function (x) { return toLocaleDate(x.date); });
+                    data = stats.map(function (x) { return parseInt(x.count || 0, 10); });
+                }
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Pages Printed',
+                            data: data,
+                            backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                            borderColor: 'rgba(54, 162, 235, 1)',
+                            borderWidth: 1
+                        }]
                     },
-                    x: {
-                        title: {
-                            display: true,
-                            text: 'Date'
+                    options: {
+                        responsive: true,
+                        scales: {
+                            y: { beginAtZero: true, title: { display: true, text: 'Pages' } },
+                            x: { title: { display: true, text: 'Date' } }
                         }
                     }
-                }
-            }
-        });
+                });
+            })
+            .catch(function (err) {
+                console.error('Recent activity fetch error:', err);
+            });
     });
 </script>

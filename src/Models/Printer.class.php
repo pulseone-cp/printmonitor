@@ -498,7 +498,7 @@ class Printer
         
         // For simple equality check
         if ($operator === '=' && !$getClosestDate) {
-            $query = "SELECT MAX(ps.calculatedValue) AS max_value
+            $query = "SELECT MAX(COALESCE(ps.calculatedValue, ps.rawValue)) AS max_value
                      FROM {$prefix}printer_stat ps
                      JOIN {$prefix}oid o ON ps.oidId = o.oidId
                      WHERE ps.printerId = ?
@@ -510,7 +510,7 @@ class Printer
         elseif ($getClosestDate && in_array($operator, ['<', '<=', '>', '>='])) {
             $orderBy = in_array($operator, ['<', '<=']) ? 'DESC' : 'ASC';
             $query = "SELECT d, max_value FROM (
-                        SELECT DATE(ps.timestamp) AS d, MAX(ps.calculatedValue) AS max_value
+                        SELECT DATE(ps.timestamp) AS d, MAX(COALESCE(ps.calculatedValue, ps.rawValue)) AS max_value
                         FROM {$prefix}printer_stat ps
                         JOIN {$prefix}oid o ON ps.oidId = o.oidId
                         WHERE ps.printerId = ?
@@ -524,7 +524,7 @@ class Printer
         }
         // For simple comparison without getting closest
         elseif (in_array($operator, ['<', '<=', '>', '>='])) {
-            $query = "SELECT MAX(ps.calculatedValue) AS max_value
+            $query = "SELECT MAX(COALESCE(ps.calculatedValue, ps.rawValue)) AS max_value
                      FROM {$prefix}printer_stat ps
                      JOIN {$prefix}oid o ON ps.oidId = o.oidId
                      WHERE ps.printerId = ?
@@ -701,6 +701,40 @@ class Printer
             ];
         }
 
+        return $results;
+    }
+    
+    /**
+     * Get total daily printed pages across all active printers for the last N days.
+     * Returns a continuous series with zeroes for missing data.
+     *
+     * @param int $days Number of days to retrieve (default: 15)
+     * @return array<int,array{date:string,count:int}>
+     */
+    public static function getTotalDailyPages(int $days = 15): array
+    {
+        if ($days < 1) { $days = 1; }
+        if ($days > 365) { $days = 365; }
+        $printers = self::getAll(true);
+        $results = [];
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $day = new \DateTime('today');
+            if ($i > 0) { $day->modify("-{$i} day"); }
+            $prevDay = (clone $day)->modify('-1 day');
+            $dayTotal = 0;
+            foreach ($printers as $printer) {
+                if (!$printer instanceof self) { continue; }
+                $curMax = $printer->getMaxPageCountForDate($day, '<=', true);
+                $prevMax = $printer->getMaxPageCountForDate($prevDay, '<=', true);
+                if ($curMax === null || $prevMax === null) { continue; }
+                $diff = $curMax - $prevMax;
+                if ($diff > 0) { $dayTotal += $diff; }
+            }
+            $results[] = [
+                'date' => $day->format('Y-m-d'),
+                'count' => $dayTotal
+            ];
+        }
         return $results;
     }
     

@@ -26,38 +26,12 @@ class DashboardController extends Controller
         // Get today's total pages printed (across all printers)
         $todayPages = Printer::getTodayPages();
         
-        // Build Recent Activity (pages printed per day across all printers)
-        $days = 7; // show last 7 days including today
-        $labels = [];
-        $data = [];
-        
-        for ($i = $days - 1; $i >= 0; $i--) {
-            $day = new \DateTime('today');
-            if ($i > 0) {
-                $day->modify("-{$i} day");
-            }
-            $labels[] = $day->format('Y-m-d');
-            
-            $dayTotal = 0;
-            $prevDay = (clone $day)->modify('-1 day');
-            foreach ($printers as $printer) {
-                if (!$printer instanceof Printer) {
-                    continue;
-                }
-                // Use closest max values up to and including the day and previous day
-                $curMax = $printer->getMaxPageCountForDate($day, '<=', true);
-                $prevMax = $printer->getMaxPageCountForDate($prevDay, '<=', true);
-                if ($curMax === null || $prevMax === null) {
-                    // Missing baseline or current => treat as 0 for that printer/day
-                    continue;
-                }
-                $diff = $curMax - $prevMax;
-                if ($diff > 0) {
-                    $dayTotal += $diff;
-                }
-            }
-            $data[] = $dayTotal;
-        }
+        // Determine history days for dashboard recent activity (configurable, can be overridden via GET)
+        $defaultDays = defined('PRINTER_HISTORY_DAYS_DEFAULT') ? PRINTER_HISTORY_DAYS_DEFAULT : 15;
+        $requestedDays = (int)$this->get('days', $defaultDays);
+        if ($requestedDays < 1) { $requestedDays = $defaultDays; }
+        if ($requestedDays > 365) { $requestedDays = 365; }
+        $historyDays = $requestedDays;
         
         // Get printers with low toner using unified method
         $threshold = 20.0;
@@ -81,8 +55,7 @@ class DashboardController extends Controller
             'printerCount' => $printerCount,
             'todayPages' => $todayPages,
             'lowTonerPrinters' => $lowTonerPrinters,
-            'recentActivityLabelsJson' => json_encode($labels),
-            'recentActivityDataJson' => json_encode($data),
+            'historyDays' => $historyDays,
         ]);
     }
 }

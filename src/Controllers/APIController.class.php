@@ -215,6 +215,18 @@ class APIController extends Controller
             case 'stats':
                 $this->exportStats();
                 break;
+            case 'recent_activity':
+                $days = (int)$this->get('days', 15);
+                if ($days < 1) { $days = 1; }
+                if ($days > 365) { $days = 365; }
+                $stats = Printer::getTotalDailyPages($days);
+                $this->jsonSuccess('', [
+                    'type' => 'recent_activity',
+                    'days' => $days,
+                    'stats' => $stats,
+                    'generated' => date('Y-m-d H:i:s')
+                ]);
+                break;
             default:
                 $this->jsonError('Invalid export type');
                 break;
