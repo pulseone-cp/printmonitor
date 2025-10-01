@@ -250,60 +250,122 @@
                 if (pageCountSpinner) pageCountSpinner.remove();
             });
 
-        // TONER LEVEL HISTORY
+        // TONER LEVEL HISTORY (dual-axis: daily min toner vs. daily max total page count)
         const tonerLevelCtx = document.getElementById('tonerLevelChart').getContext('2d');
         const tonerSpinner = document.getElementById('tonerLevelChartSpinner');
-        fetch(apiBase + '?endpoint=export&type=stats&printer_id=' + printerId + '&days=' + days + '&stat_type=toner_current')
-            .then(r => r.json())
-            .then(resp => {
-                if (!resp || resp.status !== 'success') throw new Error(resp && resp.message ? resp.message : 'Failed to load');
-                const stats = resp.data && resp.data.stats ? resp.data.stats : [];
-                let labels;
-                let data;
-                if (stats.length === 0) {
-                    // Build last-N-days labels with null data to show an empty grid
-                    labels = [];
-                    data = [];
-                    for (let i = days - 1; i >= 0; i--) {
-                        const d = new Date();
-                        d.setHours(0, 0, 0, 0);
-                        d.setDate(d.getDate() - i);
-                        labels.push(d.toLocaleDateString());
-                        data.push(null);
+
+        // Build last-N-days date strings (YYYY-MM-DD)
+        function buildLastNDates(n) {
+            const arr = [];
+            for (let i = n - 1; i >= 0; i--) {
+                const d = new Date();
+                d.setHours(0, 0, 0, 0);
+                d.setDate(d.getDate() - i);
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                arr.push(y + '-' + m + '-' + day);
+            }
+            return arr;
+        }
+
+        const tonerUrl = apiBase + '?endpoint=export&type=stats&printer_id=' + printerId + '&days=' + days + '&stat_type=toner_current';
+        const totalPagesUrl = apiBase + '?endpoint=export&type=stats&printer_id=' + printerId + '&days=' + days + '&stat_type=totalPageCount';
+
+        Promise.all([
+            fetch(tonerUrl).then(r => r.json()),
+            fetch(totalPagesUrl).then(r => r.json())
+        ])
+        .then(([tonerResp, totalResp]) => {
+            if (!tonerResp || tonerResp.status !== 'success') throw new Error(tonerResp && tonerResp.message ? tonerResp.message : 'Failed to load toner stats');
+            if (!totalResp || totalResp.status !== 'success') throw new Error(totalResp && totalResp.message ? totalResp.message : 'Failed to load total page stats');
+
+            const tonerStats = (tonerResp.data && tonerResp.data.stats) ? tonerResp.data.stats : [];
+            const totalStats = (totalResp.data && totalResp.data.stats) ? totalResp.data.stats : [];
+
+            // Map: date (YYYY-MM-DD) -> min toner percent for that day
+            const tonerMinByDay = Object.create(null);
+            tonerStats.forEach(x => {
+                const ts = (x.timestamp || '').split(' ')[0]; // 'YYYY-MM-DD'
+                const val = x.calculatedValue !== null && x.calculatedValue !== undefined ? parseFloat(x.calculatedValue) : null;
+                if (ts && val !== null && !isNaN(val)) {
+                    if (!(ts in tonerMinByDay) || val < tonerMinByDay[ts]) {
+                        tonerMinByDay[ts] = val;
                     }
-                } else {
-                    labels = stats.map(function (x) { return toLocaleDateTime(x.timestamp); });
-                    data = stats.map(function (x) { return parseFloat(x.calculatedValue || 0); });
                 }
-                new Chart(tonerLevelCtx, {
-                    type: 'line',
-                    data: {
-                        labels: labels,
-                        datasets: [{
-                            label: 'Toner Level (%)',
-                            data: data,
-                            backgroundColor: 'rgba(75, 192, 192, 0.5)',
-                            borderColor: 'rgba(75, 192, 192, 1)',
-                            borderWidth: 1,
-                            fill: false,
-                            tension: 0.1
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        scales: {
-                            y: { beginAtZero: true, max: 100, title: { display: true, text: 'Toner Level (%)' } },
-                            x: { title: { display: true, text: 'Date/Time' } }
-                        }
-                    }
-                });
-            })
-            .catch(err => {
-                console.error('Toner history fetch error:', err);
-            })
-            .finally(() => {
-                if (tonerSpinner) tonerSpinner.remove();
             });
+
+            // Map: date (YYYY-MM-DD) -> max total page counter for that day (from API)
+            const totalByDay = Object.create(null);
+            totalStats.forEach(x => {
+                const d = x.date; // already 'YYYY-MM-DD'
+                const val = (x.total === null || x.total === undefined) ? null : parseInt(x.total, 10);
+                totalByDay[d] = (val || val === 0) ? val : null;
+            });
+
+            // Build aligned series
+            const dates = buildLastNDates(days);
+            const labels = dates.map(toLocaleDate);
+            const tonerSeries = dates.map(d => (d in tonerMinByDay) ? tonerMinByDay[d] : null);
+            const totalSeries = dates.map(d => (d in totalByDay) ? totalByDay[d] : null);
+
+            new Chart(tonerLevelCtx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Toner Level (daily min, %)',
+                            data: tonerSeries,
+                            yAxisID: 'yToner',
+                            borderColor: 'rgba(75, 192, 192, 1)',
+                            backgroundColor: 'rgba(75, 192, 192, 0.3)',
+                            borderWidth: 2,
+                            pointRadius: 2,
+                            spanGaps: true,
+                            tension: 0.1
+                        },
+                        {
+                            label: 'Total Page Counter (daily max)',
+                            data: totalSeries,
+                            yAxisID: 'yPages',
+                            borderColor: 'rgba(255, 159, 64, 1)',
+                            backgroundColor: 'rgba(255, 159, 64, 0.25)',
+                            borderWidth: 2,
+                            pointRadius: 2,
+                            spanGaps: true,
+                            tension: 0.1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        yToner: {
+                            type: 'linear',
+                            position: 'left',
+                            min: 0,
+                            max: 100,
+                            title: { display: true, text: 'Toner (%)' }
+                        },
+                        yPages: {
+                            type: 'linear',
+                            position: 'right',
+                            grid: { drawOnChartArea: false },
+                            title: { display: true, text: 'Total Page Count' }
+                        },
+                        x: { title: { display: true, text: 'Date' } }
+                    }
+                }
+            });
+        })
+        .catch(err => {
+            console.error('Toner/Page dual chart error:', err);
+        })
+        .finally(() => {
+            if (tonerSpinner) tonerSpinner.remove();
+        });
     });
 
     function confirmDelete(printerId, printerName) {

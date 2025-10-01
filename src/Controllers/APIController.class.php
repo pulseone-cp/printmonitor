@@ -292,13 +292,8 @@ class APIController extends Controller
         // Clamp days to sane bounds
         if ($days < 1) { $days = 1; }
         if ($days > 365) { $days = 365; }
-        $type = $this->get('stat_type', OID::TYPE_PAGE_COUNT);
-        // Ensure type is one of the known OID types
-        $allowedTypes = [OID::TYPE_PAGE_COUNT, OID::TYPE_TONER_CURRENT, OID::TYPE_TONER_MAX];
-        if (!in_array($type, $allowedTypes, true)) {
-            $type = OID::TYPE_PAGE_COUNT;
-        }
-        
+        $statTypeParam = $this->get('stat_type', OID::TYPE_PAGE_COUNT);
+
         // Validate parameters
         if ($printerId <= 0) {
             $this->jsonError('Printer ID is required');
@@ -310,6 +305,31 @@ class APIController extends Controller
         if (!$printer) {
             $this->jsonError('Printer not found', null, 404);
             return;
+        }
+
+        // Handle special aggregated types that are not raw OID types
+        $normalized = strtolower((string)$statTypeParam);
+        if ($normalized === 'totalpagecount' || $normalized === 'total_page_count' || $normalized === 'page_count_total') {
+            $series = Printer::getDailyMaxTotalPageCount($printerId, $days);
+            $this->jsonSuccess('', [
+                'printer' => [
+                    'id' => $printerId,
+                    'name' => $printer->getName(),
+                    'hostname' => $printer->getHostname()
+                ],
+                'type' => 'totalPageCount',
+                'days' => $days,
+                'stats' => $series,
+                'generated' => date('Y-m-d H:i:s')
+            ]);
+            return;
+        }
+        
+        // For raw OID types, ensure it's one of the known values
+        $type = $statTypeParam;
+        $allowedTypes = [OID::TYPE_PAGE_COUNT, OID::TYPE_TONER_CURRENT, OID::TYPE_TONER_MAX];
+        if (!in_array($type, $allowedTypes, true)) {
+            $type = OID::TYPE_PAGE_COUNT;
         }
         
         // Get statistics

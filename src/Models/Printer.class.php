@@ -777,6 +777,38 @@ class Printer
         }
         return $results;
     }
+
+    /**
+     * Get per-day maximum total page counter values for a specific printer over the last N days.
+     * Returns a continuous series ordered oldest->newest.
+     *
+     * @param int $printerId
+     * @param int $days
+     * @return array<int,array{date:string,total: int|null}>
+     */
+    public static function getDailyMaxTotalPageCount(int $printerId, int $days = 30): array
+    {
+        if ($days < 1) { $days = 1; }
+        if ($days > 365) { $days = 365; }
+
+        $printer = self::getById($printerId);
+        $out = [];
+
+        for ($i = $days - 1; $i >= 0; $i--) {
+            $day = new \DateTime('today');
+            if ($i > 0) { $day->modify("-{$i} day"); }
+            $val = null;
+            if ($printer instanceof self) {
+                $v = $printer->getMaxPageCountForDate($day);
+                $val = $v === null ? null : (int)$v;
+            }
+            $out[] = [
+                'date' => $day->format('Y-m-d'),
+                'total' => $val
+            ];
+        }
+        return $out;
+    }
     
     /**
      * Create a Printer object from an array of data
